@@ -36,7 +36,7 @@ object Logger {
         if (file != null && file.exists()) {
             _logsFlow.value = runCatching { file.readText() }.getOrDefault("")
         }
-        log("=== Запуск Xiaomi TV Remote v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ===")
+        log("=== Запуск Magic Wand v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ===")
         log("Устройство: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}, SDK ${Build.VERSION.SDK_INT})")
     }
 
@@ -91,7 +91,7 @@ object Logger {
                     ?: _logsFlow.value.ifBlank { "Логи пусты" }
             } else ""
 
-            val subject = "Xiaomi TV Remote: Обратная связь${if (senderName.isNotBlank()) " от $senderName" else ""} (v${BuildConfig.VERSION_NAME})"
+            val subject = "Magic Wand: Обратная связь${if (senderName.isNotBlank()) " от $senderName" else ""} (v${BuildConfig.VERSION_NAME})"
 
             val body = buildString {
                 if (senderName.isNotBlank()) {
@@ -124,7 +124,7 @@ object Logger {
         }
     }
 
-    fun sendLogsByEmail(context: Context, subjectPrefix: String = "Xiaomi TV Remote Logs") {
+    fun sendLogsByEmail(context: Context, subjectPrefix: String = "Magic Wand Logs") {
         sendFeedbackByEmail(context, senderName = "", message = "Диагностические логи приложения.", attachLogs = true)
     }
 }

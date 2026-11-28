@@ -114,7 +114,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                "Xiaomi TV Remote v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                "Magic Wand v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
                 color = colors.primary,
                 fontWeight = FontWeight.Bold
             )

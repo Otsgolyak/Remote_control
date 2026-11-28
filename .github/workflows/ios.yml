@@ -72,7 +72,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         with:
           tag_name: v${{ steps.version.outputs.version }}
-          name: "Release v${{ steps.version.outputs.version }} (Universal Android TV, Samsung & iOS)"
+          name: "Magic Wand v${{ steps.version.outputs.version }}"
           files: |
             build/Remote_control-v${{ steps.version.outputs.version }}-iOS.ipa
             build/TV_Remote-v${{ steps.version.outputs.version }}-iOS.app.zip

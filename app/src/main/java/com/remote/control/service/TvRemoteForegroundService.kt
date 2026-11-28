@@ -24,7 +24,7 @@ class TvRemoteForegroundService : Service() {
 
     companion object {
         const val CHANNEL_ID = "tv_remote_connection_channel"
-        const val CHANNEL_NAME = "Пульт управления ТВ"
+        const val CHANNEL_NAME = "Magic Wand: Связь с ТВ"
         const val NOTIFICATION_ID = 2024
 
         const val ACTION_START = "com.remote.control.service.ACTION_START"

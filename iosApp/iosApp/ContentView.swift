@@ -10,7 +10,7 @@ struct ComposeView: UIViewControllerRepresentable {
         vc.view.backgroundColor = UIColor(red: 0.08, green: 0.08, blue: 0.10, alpha: 1.0)
         
         let label = UILabel()
-        label.text = "Xiaomi TV & Universal Remote (iOS)"
+        label.text = "Magic Wand (iOS)"
         label.textColor = .white
         label.font = UIFont.systemFont(ofSize: 18, weight: .bold)
         label.translatesAutoresizingMaskIntoConstraints = false

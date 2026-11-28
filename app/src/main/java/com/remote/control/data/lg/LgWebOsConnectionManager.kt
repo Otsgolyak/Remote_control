@@ -207,8 +207,8 @@ class LgWebOsConnectionManager(context: Context) {
                         put("appId", "com.remote.control")
                         put("vendorId", "com.remote")
                         put("localizedAppNames", JSONObject().apply {
-                            put("", "Xiaomi Universal Remote")
-                            put("ru-RU", "Xiaomi Universal Remote")
+                            put("", "Magic Wand")
+                            put("ru-RU", "Magic Wand")
                         })
                         put("permissions", JSONArray(permissions))
                         put("serial", "2f930e2d2cdc08497f6b")

@@ -182,7 +182,7 @@ class PairingRepositoryImpl : PairingRepository {
                 .setPairingRequest(
                     PairingRequest.newBuilder()
                         .setServiceName("androidtvremote2")
-                        .setClientName("Xiaomi TV Remote")
+                        .setClientName("Magic Wand")
                         .build()
                 )
                 .build()
