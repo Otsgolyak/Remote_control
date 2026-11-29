@@ -66,6 +66,11 @@ enum class SubscriptionPlan(
         isBestValue = false
     );
 
+    val title: String get() = defaultTitle
+    val period: String get() = defaultPeriod
+    val badge: String? get() = defaultBadge
+    val savings: String? get() = defaultSavings
+
     fun getTitle(strings: com.remote.control.i18n.AppStrings): String = when (this) {
         MONTHLY -> strings.plan1Month
         ANNUAL -> strings.plan1Year
