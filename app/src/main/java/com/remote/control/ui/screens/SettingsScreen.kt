@@ -1,5 +1,6 @@
 package com.remote.control.ui.screens
 
+import android.app.Activity
 import android.net.Uri
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -367,6 +368,43 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("Сбросить в 0", fontSize = 12.sp)
+                        }
+                    }
+
+                    Text(
+                        "Тестовый запуск форматов рекламы:",
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                (context as? Activity)?.let { act ->
+                                    com.remote.control.ads.AdManager.showAppLaunchAd(act)
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary.copy(alpha = 0.15f)),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("При запуске", color = colors.primary, fontSize = 11.sp, maxLines = 1)
+                        }
+                        Button(
+                            onClick = {
+                                (context as? Activity)?.let { act ->
+                                    com.remote.control.ads.AdManager.showAirMouseExpiredAd(act)
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary.copy(alpha = 0.15f)),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("После 5 мин", color = colors.primary, fontSize = 11.sp, maxLines = 1)
                         }
                     }
                 }

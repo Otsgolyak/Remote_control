@@ -102,6 +102,31 @@ fun HomeScreen(
     val showAdDialog by homeViewModel.showAirMouseAdDialog.collectAsState()
     var showPaywallDialog by remember { mutableStateOf(false) }
 
+    // Реклама при запуске приложения (для пользователей Free)
+    var hasShownAppLaunchAd by remember { mutableStateOf(false) }
+    LaunchedEffect(isPremium) {
+        if (!isPremium && !hasShownAppLaunchAd) {
+            hasShownAppLaunchAd = true
+            kotlinx.coroutines.delay(800L)
+            (context as? Activity)?.let { act ->
+                com.remote.control.ads.AdManager.showAppLaunchAd(act)
+            }
+        }
+    }
+
+    // Реклама после окончания 5 минут работы тачпада/аэромыши
+    var hasShownExpiredAdForCurrentSession by remember { mutableStateOf(false) }
+    LaunchedEffect(showAdDialog, isPremium) {
+        if (showAdDialog && !isPremium && !hasShownExpiredAdForCurrentSession) {
+            hasShownExpiredAdForCurrentSession = true
+            (context as? Activity)?.let { act ->
+                com.remote.control.ads.AdManager.showAirMouseExpiredAd(act)
+            }
+        } else if (!showAdDialog) {
+            hasShownExpiredAdForCurrentSession = false
+        }
+    }
+
     LaunchedEffect(selectedTab, isPremium) {
         if (selectedTab == 1) {
             homeViewModel.onAirMouseTabOpened()
