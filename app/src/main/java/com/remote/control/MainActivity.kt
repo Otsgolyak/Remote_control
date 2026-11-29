@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Logger.init(applicationContext)
+        com.remote.control.ads.AdManager.init(applicationContext)
         UpdateRepositoryImpl(applicationContext).cleanupOldApks(applicationContext)
 
         requestPermissionsOnce()

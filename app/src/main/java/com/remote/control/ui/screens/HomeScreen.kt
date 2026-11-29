@@ -95,9 +95,19 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(selectedTab) {
+    val isDevBypass by com.remote.control.ads.AdManager.isDeveloperBypassEnabled.collectAsState()
+    val isPremium = subscriptionTier.equals("Premium", ignoreCase = true) || isDevBypass
+    val airMouseSeconds by homeViewModel.airMouseSecondsRemaining.collectAsState()
+    val showAdDialog by homeViewModel.showAirMouseAdDialog.collectAsState()
+
+    LaunchedEffect(selectedTab, isPremium) {
         if (selectedTab == 1) {
             homeViewModel.onAirMouseTabOpened()
+            if (!isPremium) {
+                homeViewModel.startAirMouseTimer()
+            }
+        } else {
+            homeViewModel.stopAirMouseTimer()
         }
     }
 
@@ -191,6 +201,15 @@ fun HomeScreen(
 
     Scaffold(
         containerColor = colors.background,
+        bottomBar = {
+            if (!isPremium) {
+                com.remote.control.ads.AdBannerView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                )
+            }
+        },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -400,15 +419,26 @@ fun HomeScreen(
                     .border(1.dp, colors.cardBorder, RoundedCornerShape(12.dp))
             ) {
                 tabs.forEachIndexed { index, title ->
-                    val isLocked = !isPremium && (index == 1 || index == 2)
+                    val isAirMouse = index == 1
+                    val isAirMouseExpired = !isPremium && airMouseSeconds <= 0
+                    val isKeyboard = index == 2
+                    val isLocked = (!isPremium && isKeyboard) || (isAirMouse && isAirMouseExpired)
                     Tab(
                         selected = selectedTab == index,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            if (isLocked) {
+                            if (isAirMouse && isAirMouseExpired) {
+                                (context as? Activity)?.let { act ->
+                                    com.remote.control.ads.AdManager.showAirMouseRewardedAd(act) {
+                                        homeViewModel.addAirMouseMinutes(5)
+                                    }
+                                } ?: run {
+                                    homeViewModel.addAirMouseMinutes(5)
+                                }
+                            } else if (!isPremium && isKeyboard) {
                                 Toast.makeText(
                                     context,
-                                    "Для использования этой функции приобретите премиум",
+                                    "Клавиатура доступна в Premium",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             } else {
@@ -422,14 +452,31 @@ fun HomeScreen(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = if (isLocked) Modifier.alpha(0.5f) else Modifier
+                                modifier = if (isLocked) Modifier.alpha(0.6f) else Modifier
                             ) {
                                 Text(
                                     title,
                                     color = if (selectedTab == index) colors.primary else colors.textSecondary,
                                     fontSize = 13.sp
                                 )
-                                if (isLocked) {
+                                if (isAirMouse && !isPremium) {
+                                    val minutes = airMouseSeconds / 60
+                                    val secs = airMouseSeconds % 60
+                                    val timeStr = "%02d:%02d".format(minutes, secs)
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (airMouseSeconds > 60) colors.primary.copy(alpha = 0.2f) else colors.error.copy(alpha = 0.2f),
+                                        border = BorderStroke(0.5.dp, if (airMouseSeconds > 60) colors.primary else colors.error)
+                                    ) {
+                                        Text(
+                                            text = timeStr,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (airMouseSeconds > 60) colors.primary else colors.error,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                } else if (isLocked) {
                                     Icon(
                                         Icons.Default.Lock,
                                         contentDescription = "Премиум",
@@ -1479,6 +1526,49 @@ fun HomeScreen(
             dismissButton = {
                 TextButton(onClick = { homeViewModel.dismissBtPairingPrompt() }) {
                     Text("Понятно", color = colors.textSecondary)
+                }
+            }
+        )
+    }
+
+    if (showAdDialog && !isPremium) {
+        AlertDialog(
+            onDismissRequest = { homeViewModel.dismissAirMouseAdDialog() },
+            containerColor = colors.cardBackground,
+            title = {
+                Text("Аэромышь (Magic Remote)", color = colors.textPrimary, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Время бесплатного использования аэромыши истекло. Посмотрите короткий рекламный ролик, чтобы получить еще +5 минут, или активируйте Premium навсегда.",
+                        color = colors.textSecondary,
+                        fontSize = 14.sp
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        (context as? Activity)?.let { act ->
+                            com.remote.control.ads.AdManager.showAirMouseRewardedAd(act) {
+                                homeViewModel.addAirMouseMinutes(5)
+                            }
+                        } ?: run {
+                            homeViewModel.addAirMouseMinutes(5)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                ) {
+                    Text("Смотреть видео (+5 мин)", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    homeViewModel.dismissAirMouseAdDialog()
+                    onNavigateToSettings()
+                }) {
+                    Text("Ввести промокод", color = colors.primary)
                 }
             }
         )

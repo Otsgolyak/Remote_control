@@ -862,6 +862,57 @@ class HomeViewModel(
         airMouseController.dismissPairingPrompt()
     }
 
+    // Таймер аэромыши (в секундах)
+    // По умолчанию 300 секунд (5 минут) при старте для первого ознакомления
+    private val _airMouseSecondsRemaining = MutableStateFlow(300)
+    val airMouseSecondsRemaining: StateFlow<Int> = _airMouseSecondsRemaining.asStateFlow()
+
+    private val _showAirMouseAdDialog = MutableStateFlow(false)
+    val showAirMouseAdDialog: StateFlow<Boolean> = _showAirMouseAdDialog.asStateFlow()
+
+    private var airMouseTimerJob: kotlinx.coroutines.Job? = null
+
+    fun startAirMouseTimer() {
+        airMouseTimerJob?.cancel()
+        airMouseTimerJob = viewModelScope.launch {
+            while (isActive) {
+                kotlinx.coroutines.delay(1000L)
+                val isPrem = subscriptionTier.value.equals("Premium", ignoreCase = true)
+                if (isPrem || com.remote.control.ads.AdManager.isDeveloperBypassEnabled.value) {
+                    continue
+                }
+                if (_airMouseSecondsRemaining.value > 0) {
+                    _airMouseSecondsRemaining.value -= 1
+                } else {
+                    _showAirMouseAdDialog.value = true
+                    break
+                }
+            }
+        }
+    }
+
+    fun stopAirMouseTimer() {
+        airMouseTimerJob?.cancel()
+        airMouseTimerJob = null
+    }
+
+    fun addAirMouseMinutes(minutes: Int) {
+        _airMouseSecondsRemaining.value += minutes * 60
+        _showAirMouseAdDialog.value = false
+        startAirMouseTimer()
+    }
+
+    fun setAirMouseSeconds(seconds: Int) {
+        _airMouseSecondsRemaining.value = seconds
+        if (seconds <= 0) {
+            _showAirMouseAdDialog.value = true
+        }
+    }
+
+    fun dismissAirMouseAdDialog() {
+        _showAirMouseAdDialog.value = false
+    }
+
     fun onAirMouseTabOpened() {
         Logger.log("HomeViewModel.onAirMouseTabOpened: пробуждение курсора для текущего ТВ режима")
         if (_uiState.value.isLgMode) {

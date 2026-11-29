@@ -261,6 +261,92 @@ fun SettingsScreen(
                 }
             }
 
+            // Карточка "Реклама и монетизация (Тестирование и разработка)"
+            Card(
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                border = BorderStroke(1.dp, colors.cardBorder)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val isDevBypass by com.remote.control.ads.AdManager.isDeveloperBypassEnabled.collectAsState()
+                    val airMouseSec by homeViewModel.airMouseSecondsRemaining.collectAsState()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                "Реклама и монетизация",
+                                color = colors.textPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                "Управление для тестов и разработки",
+                                color = colors.textSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Режим разработчика (Bypass)",
+                                color = colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                "Полностью отключает всю рекламу и таймеры, чтобы не мешать тестированию",
+                                color = colors.textSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Switch(
+                            checked = isDevBypass,
+                            onCheckedChange = { com.remote.control.ads.AdManager.setDeveloperBypass(it) }
+                        )
+                    }
+
+                    Divider(color = colors.cardBorder, thickness = 0.5.dp)
+
+                    Text(
+                        "Остаток таймера аэромыши: ${airMouseSec / 60} мин ${airMouseSec % 60} сек",
+                        color = colors.textSecondary,
+                        fontSize = 12.sp
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { homeViewModel.addAirMouseMinutes(5) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("+5 минут", fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { homeViewModel.setAirMouseSeconds(0) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Сбросить в 0", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
             // Air Mouse Sensitivity Card
             Card(
                 colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
