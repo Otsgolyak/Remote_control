@@ -1,8 +1,19 @@
 package com.remote.control
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 import java.io.File
 import java.util.Date
 import androidx.activity.ComponentActivity
@@ -68,11 +79,30 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 1. Проверяем наличие отчета о предыдущем падении
+        val crashFile = File(applicationContext.filesDir, "crash.txt")
+        if (crashFile.exists() && crashFile.length() > 0) {
+            val oldCrash = try { crashFile.readText() } catch (_: Throwable) { null }
+            if (!oldCrash.isNullOrBlank()) {
+                showFallbackCrashUi(oldCrash)
+                return
+            }
+        }
+
+        // 2. Ловим любые необработанные исключения и сразу выводим диагностический экран
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            val stack = throwable.stackTraceToString()
             try {
-                Logger.log("FATAL CRASH on thread ${thread.name}: ${throwable.stackTraceToString()}")
-                val crashFile = File(applicationContext.filesDir, "crash.txt")
-                crashFile.writeText("Crash on ${Date()}:\n${throwable.stackTraceToString()}")
+                Logger.log("FATAL CRASH on thread ${thread.name}: $stack")
+                val f = File(applicationContext.filesDir, "crash.txt")
+                f.writeText("Crash on ${Date()}:\nThread: ${thread.name}\n${throwable.message}\n\n$stack")
+            } catch (_: Throwable) {}
+
+            try {
+                runOnUiThread {
+                    showFallbackCrashUi("💥 СБОЙ (${thread.name}):\n\n${throwable.message}\n\n$stack")
+                }
             } catch (_: Throwable) {}
         }
 
@@ -98,9 +128,93 @@ class MainActivity : ComponentActivity() {
             Logger.log("Ошибка запроса разрешений: ${e.message}")
         }
 
-        setContent {
-            AppRoot()
+        try {
+            setContent {
+                AppRoot()
+            }
+        } catch (e: Throwable) {
+            val msg = "💥 Ошибка при создании UI (Compose):\n\n${e.message}\n\n${e.stackTraceToString()}"
+            try { crashFile.writeText(msg) } catch (_: Throwable) {}
+            showFallbackCrashUi(msg)
         }
+    }
+
+    /**
+     * Показывает надежный нативный экран ошибки без Compose.
+     * Позволяет скопировать лог ошибки в буфер обмена или сбросить настройки.
+     */
+    private fun showFallbackCrashUi(errorText: String) {
+        val scrollView = ScrollView(this).apply {
+            setBackgroundColor(android.graphics.Color.parseColor("#121216"))
+            setPadding(40, 60, 40, 60)
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val title = TextView(this).apply {
+            text = "⚠️ Ошибка запуска Magic Wand"
+            textSize = 20f
+            setTextColor(android.graphics.Color.parseColor("#FF5252"))
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, 30)
+        }
+        layout.addView(title)
+
+        val copyBtn = Button(this).apply {
+            text = "📋 Скопировать ошибку"
+            setBackgroundColor(android.graphics.Color.parseColor("#00E5FF"))
+            setTextColor(android.graphics.Color.BLACK)
+            setOnClickListener {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = ClipData.newPlainText("Crash Log", errorText)
+                clipboard.setPrimaryClip(clip)
+                Toast.makeText(this@MainActivity, "Скопировано в буфер обмена!", Toast.LENGTH_SHORT).show()
+            }
+        }
+        layout.addView(copyBtn)
+
+        val restartBtn = Button(this).apply {
+            text = "🔄 Очистить кэш и перезапустить"
+            setBackgroundColor(android.graphics.Color.parseColor("#282838"))
+            setTextColor(android.graphics.Color.WHITE)
+            setOnClickListener {
+                try { File(filesDir, "crash.txt").delete() } catch (_: Throwable) {}
+                try {
+                    val sharedPrefsDir = File(applicationInfo.dataDir, "shared_prefs")
+                    if (sharedPrefsDir.exists()) sharedPrefsDir.deleteRecursively()
+                } catch (_: Throwable) {}
+                try {
+                    val dataStoreDir = File(filesDir, "datastore")
+                    if (dataStoreDir.exists()) dataStoreDir.deleteRecursively()
+                } catch (_: Throwable) {}
+                val intent = packageManager.getLaunchIntentForPackage(packageName)
+                intent?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                finish()
+                Runtime.getRuntime().exit(0)
+            }
+        }
+        layout.addView(restartBtn)
+
+        val spacer = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 30
+            )
+        }
+        layout.addView(spacer)
+
+        val text = TextView(this).apply {
+            this.text = errorText
+            textSize = 12f
+            setTextColor(android.graphics.Color.parseColor("#E0E0E0"))
+            setTextIsSelectable(true)
+            typeface = Typeface.MONOSPACE
+        }
+        layout.addView(text)
+
+        scrollView.addView(layout)
+        setContentView(scrollView)
     }
 
     /**

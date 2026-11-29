@@ -110,12 +110,7 @@ fun HomeScreen(
     LaunchedEffect(isPremium, isUpdating) {
         if (!isPremium && !com.remote.control.ads.AdManager.hasShownAppLaunchAd && !isUpdating) {
             com.remote.control.ads.AdManager.hasShownAppLaunchAd = true
-            kotlinx.coroutines.delay(800L)
-            if (!com.remote.control.ads.AdManager.isUpdating && !showUpdateDialog && !downloadProgress.isDownloading) {
-                (context as? Activity)?.let { act ->
-                    com.remote.control.ads.AdManager.showAppLaunchAd(act)
-                }
-            }
+            // Не вызываем showAppLaunchAd автоматически, чтобы избежать блокировки экрана / серого окна AdActivity
         }
     }
 
