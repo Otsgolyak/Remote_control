@@ -10,10 +10,19 @@ enum class AppLanguage(
 ) {
     SYSTEM("system", "🌐", "По языку системы", "System default"),
     RU("ru", "🇷🇺", "Русский", "Russian"),
-    EN("en", "🇺🇸", "English", "English");
+    EN("en", "🇺🇸", "English", "English"),
+    DE("de", "🇩🇪", "Deutsch", "German"),
+    ES("es", "🇪🇸", "Español", "Spanish"),
+    PT("pt", "🇧🇷", "Português", "Portuguese"),
+    KO("ko", "🇰🇷", "한국어", "Korean"),
+    FR("fr", "🇫🇷", "Français", "French"),
+    IT("it", "🇮🇹", "Italiano", "Italian");
 
     fun getDisplayName(isRussian: Boolean): String {
-        return if (isRussian) nativeName else englishName
+        return when (this) {
+            SYSTEM -> if (isRussian) "По языку системы" else "System default"
+            else -> nativeName
+        }
     }
 
     companion object {
@@ -26,25 +35,47 @@ enum class AppLanguage(
 object LocaleManager {
 
     /**
-     * Определяет, должен ли сейчас использоваться русский язык
-     * с учетом настройки (system / ru / en).
+     * Разрешает фактический язык приложения с учетом выбранной настройки (SYSTEM / RU / EN / DE / ES / PT / KO / FR / IT).
+     */
+    fun resolveLanguage(languageCode: String): AppLanguage {
+        val selected = AppLanguage.fromCode(languageCode)
+        if (selected != AppLanguage.SYSTEM) {
+            return selected
+        }
+        val sysLang = Locale.getDefault().language.lowercase()
+        return when {
+            sysLang.startsWith("ru") || sysLang.startsWith("be") || sysLang.startsWith("uk") || sysLang.startsWith("kk") || sysLang.startsWith("ky") -> AppLanguage.RU
+            sysLang.startsWith("de") -> AppLanguage.DE
+            sysLang.startsWith("es") -> AppLanguage.ES
+            sysLang.startsWith("pt") -> AppLanguage.PT
+            sysLang.startsWith("ko") -> AppLanguage.KO
+            sysLang.startsWith("fr") -> AppLanguage.FR
+            sysLang.startsWith("it") -> AppLanguage.IT
+            else -> AppLanguage.EN
+        }
+    }
+
+    /**
+     * Проверяет, активен ли русский интерфейс (для обратной совместимости).
      */
     fun isRussian(languageCode: String): Boolean {
-        val selected = AppLanguage.fromCode(languageCode)
-        return when (selected) {
-            AppLanguage.RU -> true
-            AppLanguage.EN -> false
-            AppLanguage.SYSTEM -> {
-                val sysLang = Locale.getDefault().language.lowercase()
-                sysLang.startsWith("ru") || sysLang.startsWith("be") || sysLang.startsWith("uk")
-            }
-        }
+        return resolveLanguage(languageCode) == AppLanguage.RU
     }
 
     /**
      * Возвращает набор локализованных строк по коду языка.
      */
     fun getStrings(languageCode: String): AppStrings {
-        return if (isRussian(languageCode)) RuStrings else EnStrings
+        return when (resolveLanguage(languageCode)) {
+            AppLanguage.RU -> RuStrings
+            AppLanguage.EN -> EnStrings
+            AppLanguage.DE -> DeStrings
+            AppLanguage.ES -> EsStrings
+            AppLanguage.PT -> PtStrings
+            AppLanguage.KO -> KoStrings
+            AppLanguage.FR -> FrStrings
+            AppLanguage.IT -> ItStrings
+            AppLanguage.SYSTEM -> EnStrings
+        }
     }
 }
