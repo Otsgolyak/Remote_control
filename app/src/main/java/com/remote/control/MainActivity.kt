@@ -42,6 +42,9 @@ import com.remote.control.ui.screens.HomeScreen
 import com.remote.control.ui.screens.PairingScreen
 import com.remote.control.ui.screens.SettingsScreen
 import com.remote.control.utils.Logger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -79,7 +82,7 @@ class MainActivity : ComponentActivity() {
         if (crashFile.exists() && crashFile.length() > 0) {
             val oldCrash = try { crashFile.readText() } catch (_: Throwable) { null }
             if (!oldCrash.isNullOrBlank()) {
-                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                CoroutineScope(Dispatchers.IO).launch {
                     try {
                         com.remote.control.data.report.BugReportSender.sendReport("Автоматический отчет о сбое:\n\n```\n$oldCrash\n```")
                     } catch (_: Throwable) {}
@@ -101,7 +104,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // Асинхронная инициализация в фоне, чтобы главный поток UI не блокировался
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        CoroutineScope(Dispatchers.IO).launch {
             try {
                 UpdateRepositoryImpl(applicationContext).cleanupOldApks(applicationContext)
             } catch (e: Throwable) {
