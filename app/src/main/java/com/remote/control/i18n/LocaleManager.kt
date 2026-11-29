@@ -26,6 +26,7 @@ enum class AppLanguage(
     MO("mo", "🇲🇩", "Moldovenească", "Moldavian"),
     SV("sv", "🇸🇪", "Svenska", "Swedish"),
     LT("lt", "🇱🇹", "Lietuvių", "Lithuanian"),
+    UK("uk", "🇺🇦", "Українська", "Ukrainian"),
     AR("ar", "🇸🇦", "العربية", "Arabic");
 
     fun getDisplayName(isRussian: Boolean): String {
@@ -54,7 +55,8 @@ object LocaleManager {
         }
         val sysLang = Locale.getDefault().language.lowercase()
         return when {
-            sysLang.startsWith("ru") || sysLang.startsWith("be") || sysLang.startsWith("uk") || sysLang.startsWith("ky") -> AppLanguage.RU
+            sysLang.startsWith("uk") -> AppLanguage.UK
+            sysLang.startsWith("ru") || sysLang.startsWith("be") || sysLang.startsWith("ky") -> AppLanguage.RU
             sysLang.startsWith("kk") -> AppLanguage.KK
             sysLang.startsWith("zh") -> AppLanguage.ZH
             sysLang.startsWith("ja") -> AppLanguage.JA
@@ -104,6 +106,7 @@ object LocaleManager {
             AppLanguage.MO -> MoStrings
             AppLanguage.SV -> SvStrings
             AppLanguage.LT -> LtStrings
+            AppLanguage.UK -> UkStrings
             AppLanguage.AR -> ArStrings
             AppLanguage.SYSTEM -> EnStrings
         }
