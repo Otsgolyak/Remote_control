@@ -21,6 +21,7 @@ import com.remote.control.utils.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -883,7 +884,7 @@ class HomeViewModel(
         airMouseTimerJob = viewModelScope.launch {
             while (isActive) {
                 kotlinx.coroutines.delay(1000L)
-                val isPrem = subscriptionTier.value.equals("Premium", ignoreCase = true)
+                val isPrem = subscriptionTier.value.contains("Premium", ignoreCase = true)
                 if (isPrem || com.remote.control.ads.AdManager.isDeveloperBypassEnabled.value) {
                     continue
                 }
