@@ -97,6 +97,11 @@ object AppTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalAppColors.current
+
+    val strings: com.remote.control.i18n.AppStrings
+        @Composable
+        @ReadOnlyComposable
+        get() = com.remote.control.i18n.LocalAppStrings.current
 }
 
 val AppDarkColorScheme: ColorScheme = darkColorScheme(

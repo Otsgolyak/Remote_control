@@ -63,6 +63,7 @@ fun HomeScreen(
     val state by homeViewModel.uiState.collectAsState()
     val subscriptionTier by homeViewModel.subscriptionTier.collectAsState()
     val colors = AppTheme.colors
+    val strings = AppTheme.strings
     var selectedTab by remember { mutableIntStateOf(0) }
     var keyboardText by remember { mutableStateOf("") }
     var isUpdating by remember { mutableStateOf(false) }
@@ -77,7 +78,7 @@ fun HomeScreen(
 
     var showSourceDialog by remember { mutableStateOf(false) }
 
-    val tabs = listOf("D-Pad", "Air Mouse", "Клавиатура")
+    val tabs = listOf(strings.tabDpad, strings.tabAirMouse, strings.tabKeyboard)
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -704,13 +705,13 @@ fun HomeScreen(
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            "Стрелка мыши на ТВ (Android / Samsung)",
+                                            strings.mouseCursorTv,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
                                             color = colors.textPrimary
                                         )
                                         Text(
-                                            "Нажмите, затем на ТВ в 'Пульты' выберите телефон",
+                                            strings.mouseCursorTvHint,
                                             fontSize = 10.sp,
                                             color = colors.textSecondary
                                         )
@@ -720,7 +721,7 @@ fun HomeScreen(
                                         shape = RoundedCornerShape(6.dp)
                                     ) {
                                         Text(
-                                            "Подключить",
+                                            strings.connect,
                                             color = colors.primary,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
@@ -764,7 +765,7 @@ fun HomeScreen(
                                     .padding(top = 5.dp, start = 8.dp, end = 8.dp)
                             ) {
                                 Text(
-                                    "Тачпад (свайп = курсор, тап = ОК, 2x тап = центр)",
+                                    strings.touchpadHint,
                                     color = colors.textSecondary,
                                     fontSize = 10.sp,
                                     maxLines = 1
@@ -986,9 +987,9 @@ fun HomeScreen(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = colors.primary)
+                            Icon(Icons.Default.ArrowBack, contentDescription = strings.back, tint = colors.primary)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Назад", color = colors.actionButtonText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(strings.back, color = colors.actionButtonText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
 
@@ -1006,7 +1007,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             if (state.isVoiceActive) Icons.Default.MicNone else Icons.Default.Mic,
-                            contentDescription = "Голосовой ввод",
+                            contentDescription = strings.voiceInput,
                             tint = if (state.isVoiceActive) colors.error else colors.primary,
                             modifier = Modifier.size(34.dp)
                         )
@@ -1020,9 +1021,9 @@ fun HomeScreen(
                         modifier = Modifier.height(44.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                     ) {
-                        Icon(Icons.Default.Home, contentDescription = "Домой", tint = colors.secondary)
+                        Icon(Icons.Default.Home, contentDescription = strings.home, tint = colors.secondary)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Домой", color = colors.actionButtonText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(strings.home, color = colors.actionButtonText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
                 if (state.isVoiceActive) {
@@ -1576,12 +1577,12 @@ fun HomeScreen(
             onDismissRequest = { homeViewModel.dismissAirMouseAdDialog() },
             containerColor = colors.cardBackground,
             title = {
-                Text("Аэромышь (Magic Remote)", color = colors.textPrimary, fontWeight = FontWeight.Bold)
+                Text(strings.airMouseExpiredTitle, color = colors.textPrimary, fontWeight = FontWeight.Bold)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Время бесплатного использования аэромыши истекло. Посмотрите короткий рекламный ролик, чтобы получить еще +5 минут, или активируйте Premium навсегда.",
+                        strings.airMouseExpiredMessage,
                         color = colors.textSecondary,
                         fontSize = 14.sp
                     )
@@ -1600,7 +1601,7 @@ fun HomeScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                 ) {
-                    Text("Смотреть видео (+5 мин)", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(strings.watchAdBtn, color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1612,7 +1613,7 @@ fun HomeScreen(
                         homeViewModel.dismissAirMouseAdDialog()
                         showPaywallDialog = true
                     }) {
-                        Text("Купить Premium", color = colors.primary, fontWeight = FontWeight.Bold)
+                        Text(strings.upgradeToPremiumBtn, color = colors.primary, fontWeight = FontWeight.Bold)
                     }
                     TextButton(onClick = {
                         homeViewModel.dismissAirMouseAdDialog()

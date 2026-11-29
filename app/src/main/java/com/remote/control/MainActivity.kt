@@ -128,11 +128,18 @@ fun AppRoot() {
     val homeViewModel: HomeViewModel = viewModel(factory = viewModelFactory)
     (context as? MainActivity)?.setHomeViewModel(homeViewModel)
     val isDarkTheme by homeViewModel.isDarkTheme.collectAsState()
+    val appLanguageCode by homeViewModel.appLanguage.collectAsState()
 
     val colorScheme = if (isDarkTheme) AppDarkColorScheme else AppLightColorScheme
     val appColors = if (isDarkTheme) DarkAppColors else LightAppColors
+    val appStrings = remember(appLanguageCode) {
+        com.remote.control.i18n.LocaleManager.getStrings(appLanguageCode)
+    }
 
-    CompositionLocalProvider(LocalAppColors provides appColors) {
+    CompositionLocalProvider(
+        LocalAppColors provides appColors,
+        com.remote.control.i18n.LocalAppStrings provides appStrings
+    ) {
         MaterialTheme(colorScheme = colorScheme) {
             Surface(
                 color = appColors.background

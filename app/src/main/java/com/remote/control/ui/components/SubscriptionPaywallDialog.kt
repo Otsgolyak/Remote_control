@@ -32,39 +32,63 @@ import com.remote.control.ui.theme.AppTheme
 
 enum class SubscriptionPlan(
     val id: String,
-    val title: String,
+    val defaultTitle: String,
     val price: String,
-    val period: String,
-    val badge: String? = null,
-    val savings: String? = null,
+    val defaultPeriod: String,
+    val defaultBadge: String? = null,
+    val defaultSavings: String? = null,
     val isBestValue: Boolean = false
 ) {
     MONTHLY(
         id = "monthly",
-        title = "1 месяц",
+        defaultTitle = "1 месяц",
         price = "99 ₽",
-        period = "/ месяц",
-        badge = null,
-        savings = "Без рекламы на 30 дней"
+        defaultPeriod = "/ месяц",
+        defaultBadge = null,
+        defaultSavings = "Без рекламы на 30 дней"
     ),
     ANNUAL(
         id = "annual",
-        title = "1 год",
+        defaultTitle = "1 год",
         price = "699 ₽",
-        period = "/ год (58 ₽/мес)",
-        badge = "ХИТ ПРОДАЖ",
-        savings = "Экономия 40%",
+        defaultPeriod = "/ год",
+        defaultBadge = "ХИТ ПРОДАЖ",
+        defaultSavings = "Экономия 40%",
         isBestValue = true
     ),
     LIFETIME(
         id = "lifetime",
-        title = "Навсегда",
+        defaultTitle = "Навсегда",
         price = "1 190 ₽",
-        period = "разовая покупка",
-        badge = "НАВСЕГДА",
-        savings = "Один раз и навсегда",
+        defaultPeriod = "разовая покупка",
+        defaultBadge = "НАВСЕГДА",
+        defaultSavings = "Один раз и навсегда",
         isBestValue = false
-    )
+    );
+
+    fun getTitle(strings: com.remote.control.i18n.AppStrings): String = when (this) {
+        MONTHLY -> strings.plan1Month
+        ANNUAL -> strings.plan1Year
+        LIFETIME -> strings.planLifetime
+    }
+
+    fun getPeriod(strings: com.remote.control.i18n.AppStrings): String = when (this) {
+        MONTHLY -> strings.perMonth
+        ANNUAL -> strings.perYear
+        LIFETIME -> strings.oneTimePurchase
+    }
+
+    fun getBadge(strings: com.remote.control.i18n.AppStrings): String? = when (this) {
+        ANNUAL -> strings.badgeBestseller
+        LIFETIME -> strings.badgeLifetime
+        else -> null
+    }
+
+    fun getSavings(strings: com.remote.control.i18n.AppStrings): String? = when (this) {
+        ANNUAL -> strings.savings40
+        LIFETIME -> strings.oneTimePurchase
+        else -> null
+    }
 }
 
 @Composable
@@ -73,6 +97,7 @@ fun SubscriptionPaywallDialog(
     onPlanActivated: (SubscriptionPlan) -> Unit
 ) {
     val colors = AppTheme.colors
+    val strings = AppTheme.strings
     val context = LocalContext.current
     var selectedPlan by remember { mutableStateOf(SubscriptionPlan.ANNUAL) }
 
@@ -138,7 +163,7 @@ fun SubscriptionPaywallDialog(
 
                     // Заголовок
                     Text(
-                        text = "Magic Wand Premium",
+                        text = strings.paywallTitle,
                         color = colors.textPrimary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
@@ -146,7 +171,7 @@ fun SubscriptionPaywallDialog(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Максимальный контроль над телевизором без рекламы и ограничений",
+                        text = strings.paywallSubtitle,
                         color = colors.textSecondary,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center
@@ -160,10 +185,10 @@ fun SubscriptionPaywallDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    FeatureRow(Icons.Default.Block, "Полное отключение рекламы", "Никаких баннеров и всплывающих видео")
-                    FeatureRow(Icons.Default.Mouse, "Неограниченная Аэромышь", "Magic Remote без 5-минутных таймеров")
-                    FeatureRow(Icons.Default.Keyboard, "Клавиатура и голосовой поиск", "Быстрый набор текста в фильмах и YouTube")
-                    FeatureRow(Icons.Default.Apps, "Кастомные ярлыки и автоподключение", "Мгновенный запуск любимых ТВ приложений")
+                    FeatureRow(Icons.Default.Block, strings.featureNoAds, strings.featureNoAdsDesc)
+                    FeatureRow(Icons.Default.Mouse, strings.featureAirMouse, strings.featureAirMouseDesc)
+                    FeatureRow(Icons.Default.Keyboard, strings.featureKeyboard, strings.featureKeyboardDesc)
+                    FeatureRow(Icons.Default.Apps, strings.featureAdBlock, strings.featureAdBlockDesc)
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -174,7 +199,7 @@ fun SubscriptionPaywallDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Выберите подходящий план:",
+                        strings.choosePlan,
                         color = colors.textPrimary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
@@ -220,18 +245,19 @@ fun SubscriptionPaywallDialog(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Text(
-                                                text = plan.title,
+                                                text = plan.getTitle(strings),
                                                 color = colors.textPrimary,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 15.sp
                                             )
-                                            if (plan.badge != null) {
+                                            val badgeText = plan.getBadge(strings)
+                                            if (badgeText != null) {
                                                 Surface(
                                                     shape = RoundedCornerShape(6.dp),
                                                     color = if (plan.isBestValue) Color(0xFFFFB300) else colors.primary
                                                 ) {
                                                     Text(
-                                                        text = plan.badge,
+                                                        text = badgeText,
                                                         color = Color.Black,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         fontSize = 9.sp,
@@ -241,9 +267,10 @@ fun SubscriptionPaywallDialog(
                                             }
                                         }
 
-                                        if (plan.savings != null) {
+                                        val savingsText = plan.getSavings(strings)
+                                        if (savingsText != null) {
                                             Text(
-                                                text = plan.savings,
+                                                text = savingsText,
                                                 color = colors.textSecondary,
                                                 fontSize = 11.sp
                                             )
@@ -259,7 +286,7 @@ fun SubscriptionPaywallDialog(
                                         fontSize = 16.sp
                                     )
                                     Text(
-                                        text = plan.period,
+                                        text = plan.getPeriod(strings),
                                         color = colors.textSecondary,
                                         fontSize = 10.sp
                                     )
@@ -281,7 +308,7 @@ fun SubscriptionPaywallDialog(
                         onClick = {
                             Toast.makeText(
                                 context,
-                                "Тестовая покупка: план «${selectedPlan.title}» активирован!",
+                                "${strings.planActivatedToast}: ${selectedPlan.getTitle(strings)}",
                                 Toast.LENGTH_LONG
                             ).show()
                             onPlanActivated(selectedPlan)
@@ -294,7 +321,7 @@ fun SubscriptionPaywallDialog(
                             .height(52.dp)
                     ) {
                         Text(
-                            text = if (selectedPlan == SubscriptionPlan.LIFETIME) "Купить навсегда (${selectedPlan.price})" else "Оформить подписку (${selectedPlan.price})",
+                            text = if (selectedPlan == SubscriptionPlan.LIFETIME) "${strings.planLifetime} (${selectedPlan.price})" else "${strings.activatePlanTest} (${selectedPlan.price})",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp

@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
@@ -51,6 +52,9 @@ fun SettingsScreen(
     val isDarkTheme by homeViewModel.isDarkTheme.collectAsState()
     val subscriptionTier by homeViewModel.subscriptionTier.collectAsState()
     val colors = AppTheme.colors
+    val strings = AppTheme.strings
+    val appLanguageCode by homeViewModel.appLanguage.collectAsState()
+    var languageDropdownExpanded by remember { mutableStateOf(false) }
     val logsText by Logger.logsFlow.collectAsState()
     val updateRepository = remember { UpdateRepositoryImpl(context) }
     val downloadProgress by updateRepository.downloadProgress.collectAsState()
@@ -98,10 +102,10 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.topBarBackground),
-                title = { Text("Настройки и диагностика", color = colors.textPrimary) },
+                title = { Text(strings.settingsTitle, color = colors.textPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = colors.textPrimary)
+                        Icon(Icons.Default.ArrowBack, contentDescription = strings.back, tint = colors.textPrimary)
                     }
                 }
             )
@@ -121,6 +125,108 @@ fun SettingsScreen(
                 color = colors.primary,
                 fontWeight = FontWeight.Bold
             )
+
+            // Выбор языка интерфейса (Дропдаун с флагами)
+            val currentLangEnum = remember(appLanguageCode) {
+                com.remote.control.i18n.AppLanguage.fromCode(appLanguageCode)
+            }
+            val isRussian = remember(appLanguageCode) {
+                com.remote.control.i18n.LocaleManager.isRussian(appLanguageCode)
+            }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                border = BorderStroke(1.dp, colors.cardBorder)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { languageDropdownExpanded = true }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Language,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Column {
+                                Text(
+                                    strings.languageSection,
+                                    color = colors.textPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    strings.languageSubtitle,
+                                    color = colors.textSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.actionButton,
+                            border = BorderStroke(1.dp, colors.cardBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "${currentLangEnum.flag} ${currentLangEnum.getDisplayName(isRussian)}",
+                                    color = colors.actionButtonText,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                                Icon(
+                                    Icons.Default.ArrowDropDown,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = languageDropdownExpanded,
+                        onDismissRequest = { languageDropdownExpanded = false },
+                        modifier = Modifier.background(colors.cardBackground)
+                    ) {
+                        com.remote.control.i18n.AppLanguage.entries.forEach { lang ->
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(lang.flag, fontSize = 16.sp)
+                                        Text(
+                                            lang.getDisplayName(isRussian),
+                                            color = if (lang == currentLangEnum) colors.primary else colors.textPrimary,
+                                            fontWeight = if (lang == currentLangEnum) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    homeViewModel.setAppLanguage(lang.code)
+                                    languageDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
             // Тема оформления (Светлая / Тёмная)
             Card(

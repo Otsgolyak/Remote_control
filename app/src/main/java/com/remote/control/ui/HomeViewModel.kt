@@ -120,6 +120,18 @@ class HomeViewModel(
         }
     }
 
+    val appLanguage: StateFlow<String> = repository.appLanguage.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = "system"
+    )
+
+    fun setAppLanguage(language: String) {
+        viewModelScope.launch {
+            repository.setAppLanguage(language)
+        }
+    }
+
     val subscriptionTier: StateFlow<String> = repository.subscriptionTier.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),

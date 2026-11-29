@@ -35,6 +35,7 @@ fun PairingScreen(
     val state by homeViewModel.uiState.collectAsState()
     val savedDevices by homeViewModel.pairedDevices.collectAsState()
     val colors = AppTheme.colors
+    val strings = AppTheme.strings
 
     var manualIp by remember { mutableStateOf("") }
     var manualName by remember { mutableStateOf("Xiaomi TV") }
@@ -51,7 +52,7 @@ fun PairingScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.topBarBackground),
                 title = {
                     Text(
-                        "Выбор и подключение ТВ",
+                        strings.pairingTitle,
                         color = colors.textPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp
@@ -59,7 +60,7 @@ fun PairingScreen(
                 },
                 actions = {
                     IconButton(onClick = onNavigateToSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Настройки и логи", tint = colors.textPrimary)
+                        Icon(Icons.Default.Settings, contentDescription = strings.settings, tint = colors.textPrimary)
                     }
                 }
             )

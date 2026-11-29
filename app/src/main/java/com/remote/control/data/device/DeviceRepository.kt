@@ -39,6 +39,17 @@ class DeviceRepository(private val context: Context) {
     private val SHORTCUTS_KEY = stringPreferencesKey("custom_shortcuts")
     private val DARK_THEME_KEY = androidx.datastore.preferences.core.booleanPreferencesKey("is_dark_theme")
     private val SUBSCRIPTION_TIER_KEY = stringPreferencesKey("subscription_tier")
+    private val APP_LANGUAGE_KEY = stringPreferencesKey("app_language")
+
+    val appLanguage: Flow<String> = context.dataStore.data.map { preferences ->
+        preferences[APP_LANGUAGE_KEY] ?: "system"
+    }
+
+    suspend fun setAppLanguage(language: String) {
+        context.dataStore.edit { preferences ->
+            preferences[APP_LANGUAGE_KEY] = language
+        }
+    }
 
     val isDarkTheme: Flow<Boolean> = context.dataStore.data.map { preferences ->
         preferences[DARK_THEME_KEY] ?: false // По умолчанию светлая тема (false)
