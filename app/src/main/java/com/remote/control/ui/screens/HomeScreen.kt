@@ -369,7 +369,7 @@ fun HomeScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -591,7 +591,7 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -683,7 +683,7 @@ fun HomeScreen(
                         if (!state.isLgMode && !state.isBtMouseConnected) {
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = colors.surface.copy(alpha = 0.9f)),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -692,7 +692,7 @@ fun HomeScreen(
                                     }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
@@ -700,7 +700,7 @@ fun HomeScreen(
                                         Icons.Default.BluetoothSearching,
                                         contentDescription = null,
                                         tint = colors.primary,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
@@ -724,7 +724,7 @@ fun HomeScreen(
                                             color = colors.primary,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
                                 }
@@ -754,31 +754,36 @@ fun HomeScreen(
                                         change.consume()
                                         homeViewModel.updateCursor(dragAmount.x, dragAmount.y)
                                     }
-                                }
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
-                                    .padding(top = 10.dp)
+                                    .padding(top = 5.dp, start = 8.dp, end = 8.dp)
                             ) {
                                 Text(
                                     "Тачпад (свайп = курсор, тап = ОК, 2x тап = центр)",
                                     color = colors.textSecondary,
-                                    fontSize = 11.sp
-                                )
-                                Text(
-                                    state.btMouseStatus,
-                                    color = colors.primary,
                                     fontSize = 10.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxLines = 1
                                 )
+                                if (state.btMouseStatus.isNotBlank()) {
+                                    Text(
+                                        state.btMouseStatus,
+                                        color = colors.primary,
+                                        fontSize = 9.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
 
-                            // Glowing Visual Cursor Dot
+                            // Glowing Visual Cursor Dot (centered at (0, 0))
                             Box(
                                 modifier = Modifier
+                                    .align(Alignment.Center)
                                     .offset(
                                         x = state.cursorPosition.first.dp,
                                         y = state.cursorPosition.second.dp
