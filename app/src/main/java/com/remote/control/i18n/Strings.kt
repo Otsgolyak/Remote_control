@@ -298,11 +298,13 @@ interface AppStrings {
     val feedbackSentSuccess: String
     val feedbackFallbackEmail: String
     val mbUnit: String
+    val deviceProjector: String get() = "Проектор"
 }
 
 val RuStrings: AppStrings = object : AppStrings {
     override val appTitle = "Magic Wand"
     override val tvTitle = "TV"
+    override val deviceProjector = "Projector"
     override val statusConnected = "Подключено"
     override val statusConnecting = "Подключение..."
     override val statusDisconnected = "Не подключено"
@@ -581,6 +583,7 @@ val RuStrings: AppStrings = object : AppStrings {
 val EnStrings: AppStrings = object : AppStrings {
     override val appTitle = "Magic Wand"
     override val tvTitle = "TV"
+    override val deviceProjector = "Projector"
     override val statusConnected = "Connected"
     override val statusConnecting = "Connecting..."
     override val statusDisconnected = "Not Connected"

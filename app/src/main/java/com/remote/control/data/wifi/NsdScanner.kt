@@ -4,12 +4,18 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import com.remote.control.data.projector.DeviceClassifier
 import com.remote.control.utils.Logger
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-data class DiscoveredTv(val name: String, val ip: String, val port: Int)
+data class DiscoveredTv(
+    val name: String,
+    val ip: String,
+    val port: Int,
+    val isProjector: Boolean = false
+)
 
 class NsdScanner(context: Context) {
     private val appContext = context.applicationContext
@@ -47,10 +53,12 @@ class NsdScanner(context: Context) {
                         override fun onServiceResolved(info: NsdServiceInfo) {
                             @Suppress("DEPRECATION")
                             val ip = info.host?.hostAddress ?: return
+                            val isProj = DeviceClassifier.isProjector(info.serviceName)
                             val device = DiscoveredTv(
                                 name = info.serviceName,
                                 ip = ip,
-                                port = info.port
+                                port = info.port,
+                                isProjector = isProj
                             )
                             Logger.log("ТВ определен в сети: ${device.name} ($ip:${device.port})")
                             synchronized(discoveredDevices) {

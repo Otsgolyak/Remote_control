@@ -34,6 +34,8 @@ import com.remote.control.data.bluetooth.AirMouseController
 import com.remote.control.data.device.DeviceRepository
 import com.remote.control.data.lg.LgScanner
 import com.remote.control.data.lg.LgWebOsConnectionManager
+import com.remote.control.data.projector.ProjectorConnectionManager
+import com.remote.control.data.projector.ProjectorScanner
 import com.remote.control.data.samsung.SamsungConnectionManager
 import com.remote.control.data.samsung.SamsungScanner
 import com.remote.control.data.update.UpdateRepositoryImpl
@@ -185,6 +187,8 @@ fun AppRoot() {
     val samsungScanner = remember { SamsungScanner(context) }
     val lgWebOsConnectionManager = remember { LgWebOsConnectionManager(context) }
     val lgScanner = remember { LgScanner(context) }
+    val projectorConnectionManager = remember { ProjectorConnectionManager(context) }
+    val projectorScanner = remember { ProjectorScanner(context) }
     val viewModelFactory = remember {
         HomeViewModelFactory(
             context.applicationContext,
@@ -196,7 +200,9 @@ fun AppRoot() {
             samsungConnectionManager,
             samsungScanner,
             lgWebOsConnectionManager,
-            lgScanner
+            lgScanner,
+            projectorConnectionManager,
+            projectorScanner
         )
     }
     val homeViewModel: HomeViewModel = viewModel(factory = viewModelFactory)

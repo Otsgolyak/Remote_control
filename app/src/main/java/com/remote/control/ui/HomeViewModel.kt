@@ -11,6 +11,9 @@ import com.remote.control.data.device.DeviceRepository
 import com.remote.control.data.lg.LgAppInfo
 import com.remote.control.data.lg.LgScanner
 import com.remote.control.data.lg.LgWebOsConnectionManager
+import com.remote.control.data.projector.DeviceClassifier
+import com.remote.control.data.projector.ProjectorConnectionManager
+import com.remote.control.data.projector.ProjectorScanner
 import com.remote.control.data.samsung.SamsungConnectionManager
 import com.remote.control.data.samsung.SamsungScanner
 import com.remote.control.data.wifi.DiscoveredTv
@@ -58,6 +61,7 @@ data class RemoteState(
     val isConnecting: Boolean = false,
     val isSamsungMode: Boolean = false,
     val isLgMode: Boolean = false,
+    val isProjectorMode: Boolean = false,
     val status: String = "Не подключено",
     val selectedDeviceName: String = "Xiaomi TV",
     val selectedDeviceIp: String? = null,
@@ -92,7 +96,9 @@ class HomeViewModel(
     private val samsungConnectionManager: SamsungConnectionManager,
     private val samsungScanner: SamsungScanner,
     private val lgWebOsConnectionManager: LgWebOsConnectionManager,
-    private val lgScanner: LgScanner
+    private val lgScanner: LgScanner,
+    private val projectorConnectionManager: ProjectorConnectionManager,
+    private val projectorScanner: ProjectorScanner
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RemoteState())
@@ -194,19 +200,21 @@ class HomeViewModel(
             combine(
                 connectionManager.isConnected,
                 samsungConnectionManager.isConnected,
-                lgWebOsConnectionManager.isConnected
-            ) { atvConn, samConn, lgConn ->
-                Triple(atvConn, samConn, lgConn)
-            }.collect { (atvConn, samConn, lgConn) ->
+                lgWebOsConnectionManager.isConnected,
+                projectorConnectionManager.isConnected
+            ) { atvConn, samConn, lgConn, projConn ->
+                val isProj = _uiState.value.isProjectorMode
                 val isSam = _uiState.value.isSamsungMode
                 val isLg = _uiState.value.isLgMode
                 val connected = when {
+                    isProj -> projConn || atvConn
                     isLg -> lgConn
                     isSam -> samConn
                     else -> atvConn
                 }
                 val ip = _uiState.value.selectedDeviceIp
                 val prefix = when {
+                    isProj -> "Проектор"
                     isLg -> "LG webOS"
                     isSam -> "Samsung Tizen"
                     else -> "Android TV"
@@ -226,7 +234,7 @@ class HomeViewModel(
                 } else {
                     TvRemoteForegroundService.stop(context.applicationContext)
                 }
-            }
+            }.collect {}
         }
 
         viewModelScope.launch {
@@ -335,12 +343,14 @@ class HomeViewModel(
                 combine(
                     nsdScanner.discover(),
                     samsungScanner.discoverSamsungTvs(),
-                    lgScanner.discoverLgTvs()
-                ) { nsdList, samsungList, lgList ->
+                    lgScanner.discoverLgTvs(),
+                    projectorScanner.discoverProjectors()
+                ) { nsdList, samsungList, lgList, projList ->
                     val mergedMap = LinkedHashMap<String, DiscoveredTv>()
 
                     for (tv in nsdList) {
-                        mergedMap[tv.ip] = tv
+                        val isProj = tv.isProjector || DeviceClassifier.isProjector(tv.name)
+                        mergedMap[tv.ip] = if (isProj) tv.copy(isProjector = true) else tv
                     }
 
                     for (samsung in samsungList) {
@@ -368,6 +378,21 @@ class HomeViewModel(
                             name = displayName,
                             ip = lg.ip,
                             port = lg.port
+                        )
+                    }
+
+                    for (proj in projList) {
+                        val existing = mergedMap[proj.ip]
+                        val displayName = when {
+                            proj.name.isNotBlank() && !proj.name.equals("Android Projector", ignoreCase = true) -> proj.name
+                            existing != null && existing.name.isNotBlank() -> existing.name
+                            else -> "Android Projector"
+                        }
+                        mergedMap[proj.ip] = DiscoveredTv(
+                            name = displayName,
+                            ip = proj.ip,
+                            port = proj.port,
+                            isProjector = true
                         )
                     }
 
@@ -437,6 +462,41 @@ class HomeViewModel(
         }
     }
 
+    fun connectToProjector(name: String, ip: String, onConnected: () -> Unit = {}) {
+        val cleanIp = ip.trim()
+        if (cleanIp.isEmpty()) return
+        val devName = name.ifBlank { "Android Projector ($cleanIp)" }
+        viewModelScope.launch {
+            repository.addDevice(Device(cleanIp, devName, isSamsung = false, isLg = false, isProjector = true))
+            _uiState.value = _uiState.value.copy(
+                isSamsungMode = false,
+                isLgMode = false,
+                isProjectorMode = true,
+                selectedDeviceIp = cleanIp,
+                selectedDeviceName = devName,
+                isConnecting = true,
+                pairingError = null,
+                status = "Подключение к проектору $cleanIp..."
+            )
+            repository.setSelectedDevice(cleanIp)
+            connectionManager.disconnect()
+            samsungConnectionManager.disconnect()
+            lgWebOsConnectionManager.disconnect()
+            Logger.log("Запуск подключения к проектору ($cleanIp) по ADB...")
+            projectorConnectionManager.connect(cleanIp) {
+                _uiState.value = _uiState.value.copy(
+                    isConnecting = false,
+                    isConnected = true,
+                    status = "Проектор Подключено ($cleanIp)"
+                )
+                onConnected()
+            }
+            delay(500)
+            _uiState.value = _uiState.value.copy(isConnecting = false)
+            onConnected()
+        }
+    }
+
     fun connectToSavedDevice(device: Device, onConnected: () -> Unit = {}) {
         viewModelScope.launch {
             if (!isConnecting.compareAndSet(false, true)) {
@@ -449,6 +509,7 @@ class HomeViewModel(
                 selectedDeviceIp = device.ip,
                 isSamsungMode = device.isSamsung,
                 isLgMode = device.isLg,
+                isProjectorMode = device.isProjector || DeviceClassifier.isProjector(device.name),
                 isConnecting = true,
                 pairingError = null,
                 status = "Подключение к ${device.ip}..."
@@ -456,6 +517,29 @@ class HomeViewModel(
             repository.setSelectedDevice(device.ip)
 
             try {
+                if (device.isProjector || DeviceClassifier.isProjector(device.name)) {
+                    connectionManager.disconnect()
+                    samsungConnectionManager.disconnect()
+                    lgWebOsConnectionManager.disconnect()
+                    _uiState.value = _uiState.value.copy(
+                        isProjectorMode = true,
+                        isSamsungMode = false,
+                        isLgMode = false
+                    )
+                    projectorConnectionManager.connect(device.ip) {
+                        _uiState.value = _uiState.value.copy(
+                            isConnecting = false,
+                            isConnected = true,
+                            status = "Проектор Подключено (${device.ip})"
+                        )
+                        onConnected()
+                    }
+                    delay(500)
+                    _uiState.value = _uiState.value.copy(isConnecting = false)
+                    onConnected()
+                    return@launch
+                }
+
                 if (device.isLg) {
                     connectionManager.disconnect()
                     samsungConnectionManager.disconnect()
@@ -627,10 +711,11 @@ class HomeViewModel(
             if (updated != null && _uiState.value.selectedDeviceIp == ip) {
                 _uiState.value = _uiState.value.copy(
                     isSamsungMode = updated.isSamsung,
-                    isLgMode = updated.isLg
+                    isLgMode = updated.isLg,
+                    isProjectorMode = updated.isProjector
                 )
             }
-            Logger.log("Переключен тип устройства ($ip), Samsung=${updated?.isSamsung}, LG=${updated?.isLg}")
+            Logger.log("Переключен тип устройства ($ip), Samsung=${updated?.isSamsung}, LG=${updated?.isLg}, Projector=${updated?.isProjector}")
         }
     }
 
@@ -705,9 +790,16 @@ class HomeViewModel(
             val now = System.currentTimeMillis()
             val isLg = _uiState.value.isLgMode
             val isSamsung = _uiState.value.isSamsungMode
+            val isProjector = _uiState.value.isProjectorMode
             val targetIp = _uiState.value.selectedDeviceIp
-            val modeName = if (isLg) "LG" else if (isSamsung) "Samsung" else "AndroidTV"
+            val modeName = if (isProjector) "Projector" else if (isLg) "LG" else if (isSamsung) "Samsung" else "AndroidTV"
             Logger.log("HomeViewModel.sendKey: старт отправки ${keyCode.name} (mode=$modeName, ip=$targetIp)")
+
+            if (isProjector) {
+                Logger.log("Projector sendKey: ${keyCode.name} -> отправка через ADB")
+                projectorConnectionManager.sendKey(keyCode)
+                return@launch
+            }
 
             if (isLg) {
                 if (!lgWebOsConnectionManager.isConnected.value) {
@@ -776,6 +868,10 @@ class HomeViewModel(
     fun sendText(text: String) {
         if (text.isEmpty()) return
         viewModelScope.launch {
+            if (_uiState.value.isProjectorMode) {
+                projectorConnectionManager.sendText(text)
+                return@launch
+            }
             if (_uiState.value.isLgMode) {
                 lgWebOsConnectionManager.sendText(text)
                 return@launch

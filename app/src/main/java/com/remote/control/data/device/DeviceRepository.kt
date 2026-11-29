@@ -28,7 +28,8 @@ data class Device(
     val ip: String,
     val name: String,
     val isSamsung: Boolean = false,
-    val isLg: Boolean = false
+    val isLg: Boolean = false,
+    val isProjector: Boolean = false
 )
 
 @Serializable
@@ -169,9 +170,10 @@ class DeviceRepository(private val context: Context) {
             if (idx >= 0) {
                 val currentDevice = currentList[idx]
                 val nextDevice = when {
-                    !currentDevice.isSamsung && !currentDevice.isLg -> currentDevice.copy(isSamsung = true, isLg = false)
-                    currentDevice.isSamsung -> currentDevice.copy(isSamsung = false, isLg = true)
-                    else -> currentDevice.copy(isSamsung = false, isLg = false)
+                    !currentDevice.isSamsung && !currentDevice.isLg && !currentDevice.isProjector -> currentDevice.copy(isSamsung = true, isLg = false, isProjector = false)
+                    currentDevice.isSamsung -> currentDevice.copy(isSamsung = false, isLg = true, isProjector = false)
+                    currentDevice.isLg -> currentDevice.copy(isSamsung = false, isLg = false, isProjector = true)
+                    else -> currentDevice.copy(isSamsung = false, isLg = false, isProjector = false)
                 }
                 currentList[idx] = nextDevice
                 preferences[DEVICES_KEY] = jsonConfig.encodeToString(currentList)

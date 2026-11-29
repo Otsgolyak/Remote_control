@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.remote.control.data.device.Device
+import com.remote.control.data.projector.DeviceClassifier
 import com.remote.control.ui.HomeViewModel
 import com.remote.control.ui.theme.AppTheme
 import com.remote.control.utils.Logger
@@ -190,19 +191,20 @@ fun PairingScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
+                                val isSavedProj = device.isProjector || DeviceClassifier.isProjector(device.name)
                                 Box(
                                     modifier = Modifier
                                         .size(42.dp)
                                         .background(
-                                            if (isSelected) colors.success.copy(alpha = 0.15f) else colors.primary.copy(alpha = 0.12f),
+                                            if (isSelected) colors.success.copy(alpha = 0.15f) else if (isSavedProj) Color(0xFFFF9800).copy(alpha = 0.15f) else colors.primary.copy(alpha = 0.12f),
                                             CircleShape
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        Icons.Default.Tv,
+                                        if (isSavedProj) Icons.Default.Videocam else Icons.Default.Tv,
                                         contentDescription = null,
-                                        tint = if (isSelected) colors.success else colors.primary,
+                                        tint = if (isSelected) colors.success else if (isSavedProj) Color(0xFFFF9800) else colors.primary,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -227,16 +229,19 @@ fun PairingScreen(
 
                                         // Clickable mode toggle badge
                                         val badgeColor = when {
+                                            isSavedProj -> Color(0xFFFF9800).copy(alpha = 0.15f)
                                             device.isLg -> Color(0xFFA50034).copy(alpha = 0.15f)
                                             device.isSamsung -> Color(0xFF007AFF).copy(alpha = 0.15f)
                                             else -> colors.primary.copy(alpha = 0.15f)
                                         }
                                         val badgeTextColor = when {
+                                            isSavedProj -> Color(0xFFFF9800)
                                             device.isLg -> Color(0xFFE50914)
                                             device.isSamsung -> Color(0xFF2979FF)
                                             else -> colors.primary
                                         }
                                         val badgeText = when {
+                                            isSavedProj -> strings.deviceProjector
                                             device.isLg -> "LG webOS"
                                             device.isSamsung -> "Samsung"
                                             else -> "Android TV"
@@ -425,30 +430,36 @@ fun PairingScreen(
                 }
             } else {
                 items(state.discoveredDevices) { tv ->
-                    val isLgTv = tv.port == 3001 || tv.port == 3000 || tv.name.contains("LG", ignoreCase = true) || tv.name.contains("webOS", ignoreCase = true)
-                    val isSamsungTv = !isLgTv && (tv.port == 8001 || tv.port == 8002 || tv.name.contains("Samsung", ignoreCase = true) || tv.name.contains("Tizen", ignoreCase = true))
+                    val isProj = tv.isProjector || DeviceClassifier.isProjector(tv.name)
+                    val isLgTv = !isProj && (tv.port == 3001 || tv.port == 3000 || tv.name.contains("LG", ignoreCase = true) || tv.name.contains("webOS", ignoreCase = true))
+                    val isSamsungTv = !isProj && !isLgTv && (tv.port == 8001 || tv.port == 8002 || tv.name.contains("Samsung", ignoreCase = true) || tv.name.contains("Tizen", ignoreCase = true))
 
                     val tvBorderColor = when {
+                        isProj -> Color(0xFFFF9800)
                         isLgTv -> Color(0xFFA50034)
                         isSamsungTv -> Color(0xFF2979FF)
                         else -> colors.primary
                     }
                     val tvBadgeBg = when {
+                        isProj -> Color(0xFFFF9800).copy(alpha = 0.15f)
                         isLgTv -> Color(0xFFA50034).copy(alpha = 0.15f)
                         isSamsungTv -> Color(0xFF007AFF).copy(alpha = 0.15f)
                         else -> colors.primary.copy(alpha = 0.15f)
                     }
                     val tvBadgeTextColor = when {
+                        isProj -> Color(0xFFFF9800)
                         isLgTv -> Color(0xFFE50914)
                         isSamsungTv -> Color(0xFF2979FF)
                         else -> colors.primary
                     }
                     val tvBadgeText = when {
+                        isProj -> strings.deviceProjector
                         isLgTv -> "LG webOS"
                         isSamsungTv -> "Samsung Tizen"
                         else -> "Android TV"
                     }
                     val tvBtnColor = when {
+                        isProj -> Color(0xFFFF9800)
                         isLgTv -> Color(0xFFA50034)
                         isSamsungTv -> Color(0xFF007AFF)
                         else -> colors.secondary
@@ -460,7 +471,11 @@ fun PairingScreen(
                             .fillMaxWidth()
                             .border(1.dp, tvBorderColor, RoundedCornerShape(12.dp))
                             .clickable {
-                                if (isLgTv) {
+                                if (isProj) {
+                                    homeViewModel.connectToProjector(tv.name, tv.ip) {
+                                        onNavigateToHome()
+                                    }
+                                } else if (isLgTv) {
                                     homeViewModel.connectToLgTv(tv.name, tv.ip) {
                                         onNavigateToHome()
                                     }
@@ -492,7 +507,7 @@ fun PairingScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Wifi, contentDescription = null, tint = tvBorderColor)
+                                Icon(if (isProj) Icons.Default.Videocam else Icons.Default.Wifi, contentDescription = null, tint = tvBorderColor)
                                 Column {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -525,7 +540,11 @@ fun PairingScreen(
                             }
                             Button(
                                 onClick = {
-                                    if (isLgTv) {
+                                    if (isProj) {
+                                        homeViewModel.connectToProjector(tv.name, tv.ip) {
+                                            onNavigateToHome()
+                                        }
+                                    } else if (isLgTv) {
                                         homeViewModel.connectToLgTv(tv.name, tv.ip) {
                                             onNavigateToHome()
                                         }

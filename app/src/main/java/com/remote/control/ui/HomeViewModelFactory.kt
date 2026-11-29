@@ -8,6 +8,8 @@ import com.remote.control.data.bluetooth.AirMouseController
 import com.remote.control.data.device.DeviceRepository
 import com.remote.control.data.lg.LgScanner
 import com.remote.control.data.lg.LgWebOsConnectionManager
+import com.remote.control.data.projector.ProjectorConnectionManager
+import com.remote.control.data.projector.ProjectorScanner
 import com.remote.control.data.samsung.SamsungConnectionManager
 import com.remote.control.data.samsung.SamsungScanner
 import com.remote.control.data.wifi.NsdScanner
@@ -23,7 +25,9 @@ class HomeViewModelFactory(
     private val samsungConnectionManager: SamsungConnectionManager,
     private val samsungScanner: SamsungScanner,
     private val lgWebOsConnectionManager: LgWebOsConnectionManager,
-    private val lgScanner: LgScanner
+    private val lgScanner: LgScanner,
+    private val projectorConnectionManager: ProjectorConnectionManager,
+    private val projectorScanner: ProjectorScanner
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
@@ -38,7 +42,9 @@ class HomeViewModelFactory(
                 samsungConnectionManager,
                 samsungScanner,
                 lgWebOsConnectionManager,
-                lgScanner
+                lgScanner,
+                projectorConnectionManager,
+                projectorScanner
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
