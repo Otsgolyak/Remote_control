@@ -24,6 +24,12 @@ object AdManager {
     private val _isDeveloperBypassEnabled = MutableStateFlow(false)
     val isDeveloperBypassEnabled: StateFlow<Boolean> = _isDeveloperBypassEnabled.asStateFlow()
 
+    // Флаг показа стартовой рекламы: строго один раз за весь сеанс/процесс работы приложения
+    var hasShownAppLaunchAd: Boolean = false
+
+    // Флаг процесса обновления: если приложение обновляется, реклама полностью пропускается
+    var isUpdating: Boolean = false
+
     private var isInitialized = false
 
     fun setDeveloperBypass(enabled: Boolean) {
@@ -45,10 +51,11 @@ object AdManager {
 
     /**
      * Показ рекламы при запуске приложения (Interstitial / App Open) для пользователей тарифа Free.
+     * Показывается строго один раз за запуск приложения и скипается при наличии обновлений.
      */
     fun showAppLaunchAd(activity: Activity, onAdClosed: () -> Unit = {}) {
-        if (_isDeveloperBypassEnabled.value) {
-            Logger.log("AdManager: Developer bypass активен -> пропуск рекламы при запуске")
+        if (_isDeveloperBypassEnabled.value || isUpdating) {
+            Logger.log("AdManager: Пропуск рекламы при запуске (bypass=${_isDeveloperBypassEnabled.value}, isUpdating=$isUpdating)")
             onAdClosed()
             return
         }
@@ -61,6 +68,11 @@ object AdManager {
                 adRequest,
                 object : com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback() {
                     override fun onAdLoaded(interstitialAd: com.google.android.gms.ads.interstitial.InterstitialAd) {
+                        if (isUpdating) {
+                            Logger.log("AdManager: Загрузка обновления началась -> отмена показа Interstitial")
+                            onAdClosed()
+                            return
+                        }
                         Logger.log("AdManager: Реклама при запуске (Interstitial) успешно загружена, открываем")
                         interstitialAd.fullScreenContentCallback = object : com.google.android.gms.ads.FullScreenContentCallback() {
                             override fun onAdDismissedFullScreenContent() {
@@ -92,8 +104,8 @@ object AdManager {
      * Показ межстраничной рекламы после окончания 5 минут работы тачпада/аэромыши.
      */
     fun showAirMouseExpiredAd(activity: Activity, onAdClosed: () -> Unit = {}) {
-        if (_isDeveloperBypassEnabled.value) {
-            Logger.log("AdManager: Developer bypass активен -> пропуск рекламы окончания 5 минут")
+        if (_isDeveloperBypassEnabled.value || isUpdating) {
+            Logger.log("AdManager: Пропуск рекламы окончания 5 минут (bypass=${_isDeveloperBypassEnabled.value}, isUpdating=$isUpdating)")
             onAdClosed()
             return
         }
@@ -106,6 +118,11 @@ object AdManager {
                 adRequest,
                 object : com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback() {
                     override fun onAdLoaded(interstitialAd: com.google.android.gms.ads.interstitial.InterstitialAd) {
+                        if (isUpdating) {
+                            Logger.log("AdManager: Загрузка обновления началась -> отмена показа Interstitial")
+                            onAdClosed()
+                            return
+                        }
                         Logger.log("AdManager: Межстраничная реклама (5 мин тачпада истекли) загружена, открываем")
                         interstitialAd.fullScreenContentCallback = object : com.google.android.gms.ads.FullScreenContentCallback() {
                             override fun onAdDismissedFullScreenContent() {

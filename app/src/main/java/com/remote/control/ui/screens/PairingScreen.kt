@@ -104,7 +104,7 @@ fun PairingScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Ошибка подключения", color = colors.error, fontWeight = FontWeight.Bold)
+                            Text(strings.connectionError, color = colors.error, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(errorText, color = colors.textPrimary, fontSize = 13.sp)
                         }
@@ -116,7 +116,7 @@ fun PairingScreen(
             if (savedDevices.isNotEmpty()) {
                 item {
                     Text(
-                        "Сохраненные ТВ (${savedDevices.size})",
+                        strings.savedTvsCount.format(savedDevices.size),
                         color = colors.primary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
@@ -225,7 +225,7 @@ fun PairingScreen(
                                                 )
                                                 Icon(
                                                     Icons.Default.SwapHoriz,
-                                                    contentDescription = "Сменить режим",
+                                                    contentDescription = strings.changeMode,
                                                     tint = badgeTextColor,
                                                     modifier = Modifier.size(14.dp)
                                                 )
@@ -253,7 +253,7 @@ fun PairingScreen(
                                         )
                                         if (isSelected) {
                                             Text(
-                                                text = "• Подключено",
+                                                text = "• ${strings.statusConnected}",
                                                 color = colors.success,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.SemiBold
@@ -278,7 +278,7 @@ fun PairingScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (isSelected) "Активное ТВ" else "Нажмите для подключения",
+                                    text = if (isSelected) strings.activeTv else strings.tapToConnect,
                                     color = if (isSelected) colors.success else colors.textSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
@@ -298,7 +298,7 @@ fun PairingScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.Edit,
-                                            contentDescription = "Переименовать",
+                                            contentDescription = strings.rename,
                                             tint = colors.primary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -330,7 +330,7 @@ fun PairingScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.Delete,
-                                            contentDescription = "Удалить",
+                                            contentDescription = strings.delete,
                                             tint = colors.error,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -350,13 +350,13 @@ fun PairingScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Найденные ТВ в сети (${state.discoveredDevices.size})",
+                        strings.discoveredTvsCount.format(state.discoveredDevices.size),
                         color = colors.secondary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )
                     if (state.isScanning) {
-                        Text("Поиск Wi-Fi...", color = colors.textSecondary, fontSize = 12.sp)
+                        Text(strings.searchingWifi, color = colors.textSecondary, fontSize = 12.sp)
                     }
                 }
             }
@@ -373,13 +373,13 @@ fun PairingScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                "Идет поиск Android TV / Xiaomi TV в вашей Wi-Fi сети...",
+                                strings.searchingWifiDesc,
                                 color = colors.textSecondary,
                                 fontSize = 14.sp
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                "Убедитесь, что телефон и телевизор подключены к одному роутеру, либо введите IP телевизора вручную ниже.",
+                                strings.makeSureSameRouter,
                                 color = colors.textSecondary.copy(alpha = 0.8f),
                                 fontSize = 12.sp
                             )
@@ -509,7 +509,7 @@ fun PairingScreen(
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = tvBtnColor)
                             ) {
-                                Text("Подключить", color = Color.White)
+                                Text(strings.connect, color = Color.White)
                             }
                         }
                     }
@@ -533,7 +533,7 @@ fun PairingScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                "Ручное подключение по IP",
+                                strings.manualConnectTitle,
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
@@ -544,7 +544,7 @@ fun PairingScreen(
                             ) {
                                 Icon(
                                     Icons.Default.HelpOutline,
-                                    contentDescription = "Справка по подключению",
+                                    contentDescription = strings.connectionHelpCd,
                                     tint = colors.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -553,14 +553,14 @@ fun PairingScreen(
                         OutlinedTextField(
                             value = manualName,
                             onValueChange = { manualName = it },
-                            label = { Text("Название ТВ") },
+                            label = { Text(strings.tvNameLabel) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = manualIp,
                             onValueChange = { manualIp = it },
-                            label = { Text("IP-адрес ТВ (например 192.168.68.116)") },
+                            label = { Text(strings.enterTvIpHint) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -581,14 +581,14 @@ fun PairingScreen(
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        "Сопряжение (PIN)",
+                                        strings.pairingPinTitle,
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        "1-й раз (код с экрана)",
+                                        strings.pairingPinSubtitle,
                                         color = Color.White.copy(alpha = 0.85f),
                                         fontSize = 10.sp
                                     )
@@ -611,14 +611,14 @@ fun PairingScreen(
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        "Уже спарен",
+                                        strings.alreadyPairedTitle,
                                         color = colors.textPrimary,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        "Прямой вход без PIN",
+                                        strings.alreadyPairedSubtitle,
                                         color = colors.textSecondary,
                                         fontSize = 10.sp
                                     )
@@ -640,14 +640,14 @@ fun PairingScreen(
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    "Подключить как LG Smart TV (webOS)",
+                                    strings.connectLgTitle,
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    "Запрос «Разрешить» на экране ТВ",
+                                    strings.allowPromptSubtitle,
                                     color = Color.White.copy(alpha = 0.85f),
                                     fontSize = 11.sp
                                 )
@@ -668,14 +668,14 @@ fun PairingScreen(
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    "Подключить как Samsung Smart TV (Tizen)",
+                                    strings.connectSamsungTitle,
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    "Запрос «Разрешить» на экране ТВ",
+                                    strings.allowPromptSubtitle,
                                     color = Color.White.copy(alpha = 0.85f),
                                     fontSize = 11.sp
                                 )
@@ -691,7 +691,7 @@ fun PairingScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.actionButton)
                 ) {
-                    Text("Открыть пульт управления ->", color = colors.primary, fontWeight = FontWeight.Bold)
+                    Text(strings.openRemoteControlBtn, color = colors.primary, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -712,7 +712,7 @@ fun PairingScreen(
             },
             title = {
                 Text(
-                    "Как выбрать способ подключения?",
+                    strings.howToChooseMethodTitle,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp
@@ -731,14 +731,14 @@ fun PairingScreen(
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text(
-                                "🟢 Сопряжение (PIN)",
+                                strings.helpPinTitle,
                                 color = colors.secondary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                "Для первого подключения к Android TV / Xiaomi TV. Телефон и ТВ свяжутся защищенным каналом, а на экране ТВ появится код, который нужно ввести в приложении.",
+                                strings.helpPinDesc,
                                 color = colors.textPrimary,
                                 fontSize = 12.sp
                             )
@@ -753,14 +753,14 @@ fun PairingScreen(
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text(
-                                "⚪ Уже спарен",
+                                strings.helpPairedTitle,
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                "Прямой вход без ввода кода. Используйте, если ТВ уже сопрягался ранее, но роутер выдал ему новый IP-адрес, либо автопоиск в Wi-Fi не видит ТВ.",
+                                strings.helpPairedDesc,
                                 color = colors.textSecondary,
                                 fontSize = 12.sp
                             )
@@ -782,7 +782,7 @@ fun PairingScreen(
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                "Для телевизоров марки Samsung. Ввод PIN-кода не требуется — на экране ТВ появится системный запрос «Разрешить подключение?».",
+                                strings.helpSamsungDesc,
                                 color = colors.textPrimary,
                                 fontSize = 12.sp
                             )
@@ -796,7 +796,7 @@ fun PairingScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                 ) {
                     Text(
-                        "Понятно",
+                        strings.gotIt,
                         color = if (colors.isDark) Color.Black else Color.White,
                         fontWeight = FontWeight.Bold
                     )
@@ -810,14 +810,14 @@ fun PairingScreen(
         AlertDialog(
             onDismissRequest = { deviceToRename = null },
             containerColor = colors.cardBackground,
-            title = { Text("Переименовать ТВ", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(strings.renameTvTitle, color = colors.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("IP: ${dev.ip}", color = colors.textSecondary, fontSize = 12.sp)
                     OutlinedTextField(
                         value = renameText,
                         onValueChange = { renameText = it },
-                        label = { Text("Новое название ТВ") },
+                        label = { Text(strings.newTvNameLabel) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -831,12 +831,12 @@ fun PairingScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                 ) {
-                    Text("Сохранить", color = if (colors.isDark) Color.Black else Color.White, fontWeight = FontWeight.Bold)
+                    Text(strings.save, color = if (colors.isDark) Color.Black else Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deviceToRename = null }) {
-                    Text("Отмена", color = colors.textSecondary)
+                    Text(strings.cancel, color = colors.textSecondary)
                 }
             }
         )
@@ -849,7 +849,7 @@ fun PairingScreen(
             containerColor = colors.cardBackground,
             title = {
                 Text(
-                    "Введите PIN-код с экрана ТВ",
+                    strings.enterPinTitle,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
@@ -857,14 +857,14 @@ fun PairingScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "На экране ${state.pendingPairingName} (${state.pendingPairingIp}) появился 6-значный код (цифры и буквы A-F):",
+                        strings.enterPinPrompt.format("${state.pendingPairingName} (${state.pendingPairingIp})"),
                         color = colors.textSecondary,
                         fontSize = 13.sp
                     )
                     OutlinedTextField(
                         value = pinCode,
                         onValueChange = { pinCode = it.uppercase().take(6) },
-                        label = { Text("6-значный PIN (например 902E60)") },
+                        label = { Text(strings.pinLabel) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -883,12 +883,12 @@ fun PairingScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.success)
                 ) {
-                    Text("Подтвердить", color = Color.White)
+                    Text(strings.confirm, color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { homeViewModel.dismissPinDialog() }) {
-                    Text("Отмена", color = colors.textSecondary)
+                    Text(strings.cancel, color = colors.textSecondary)
                 }
             }
         )

@@ -103,22 +103,26 @@ fun HomeScreen(
     val showAdDialog by homeViewModel.showAirMouseAdDialog.collectAsState()
     var showPaywallDialog by remember { mutableStateOf(false) }
 
-    // Реклама при запуске приложения (для пользователей Free)
-    var hasShownAppLaunchAd by remember { mutableStateOf(false) }
-    LaunchedEffect(isPremium) {
-        if (!isPremium && !hasShownAppLaunchAd) {
-            hasShownAppLaunchAd = true
+    val isUpdating = downloadProgress.isDownloading || showUpdateDialog
+    com.remote.control.ads.AdManager.isUpdating = isUpdating
+
+    // Реклама при запуске приложения (для пользователей Free) - строго 1 раз за сеанс, скипается при обновлении
+    LaunchedEffect(isPremium, isUpdating) {
+        if (!isPremium && !com.remote.control.ads.AdManager.hasShownAppLaunchAd && !isUpdating) {
+            com.remote.control.ads.AdManager.hasShownAppLaunchAd = true
             kotlinx.coroutines.delay(800L)
-            (context as? Activity)?.let { act ->
-                com.remote.control.ads.AdManager.showAppLaunchAd(act)
+            if (!com.remote.control.ads.AdManager.isUpdating && !showUpdateDialog && !downloadProgress.isDownloading) {
+                (context as? Activity)?.let { act ->
+                    com.remote.control.ads.AdManager.showAppLaunchAd(act)
+                }
             }
         }
     }
 
     // Реклама после окончания 5 минут работы тачпада/аэромыши
     var hasShownExpiredAdForCurrentSession by remember { mutableStateOf(false) }
-    LaunchedEffect(showAdDialog, isPremium) {
-        if (showAdDialog && !isPremium && !hasShownExpiredAdForCurrentSession) {
+    LaunchedEffect(showAdDialog, isPremium, isUpdating) {
+        if (showAdDialog && !isPremium && !hasShownExpiredAdForCurrentSession && !isUpdating) {
             hasShownExpiredAdForCurrentSession = true
             (context as? Activity)?.let { act ->
                 com.remote.control.ads.AdManager.showAirMouseExpiredAd(act)
@@ -145,7 +149,7 @@ fun HomeScreen(
         if (granted) {
             homeViewModel.toggleVoice()
         } else {
-            Toast.makeText(context, "Разрешите доступ к микрофону для голосового поиска", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, strings.micPermissionRequired, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -167,12 +171,12 @@ fun HomeScreen(
             if (selectedTab == 2) {
                 // На вкладке клавиатуры: не отправляем сразу на ТВ, а вписываем в поле ввода для проверки и редактирования
                 keyboardText = if (keyboardText.isBlank()) spokenText else "$keyboardText $spokenText"
-                Toast.makeText(context, "Текст добавлен в поле ввода", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, strings.textAddedToInput, Toast.LENGTH_SHORT).show()
             } else {
                 // На вкладках пульта или мыши: отправляем сразу на ТВ
                 keyboardText = spokenText
                 homeViewModel.sendText(spokenText)
-                Toast.makeText(context, "Отправлено на ТВ: $spokenText", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, strings.textSentToTv.format(spokenText), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -184,11 +188,11 @@ fun HomeScreen(
                     android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                 )
-                putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Говорите для ввода текста на ТВ...")
+                putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, strings.speakForTvInput)
             }
             sttLauncher.launch(intent)
         } catch (e: Exception) {
-            Toast.makeText(context, "Голосовой ввод Google недоступен на телефоне", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, strings.voiceUnavailable, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -280,7 +284,7 @@ fun HomeScreen(
                                 )
                                 Icon(
                                     Icons.Default.ArrowDropDown,
-                                    contentDescription = "Выбрать ТВ",
+                                    contentDescription = strings.choosePlan,
                                     tint = colors.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -296,7 +300,7 @@ fun HomeScreen(
                                         .background(if (state.isConnected) colors.success else colors.error)
                                 )
                                 Text(
-                                    text = if (state.isConnected) "Connected" else "Not connected",
+                                    text = if (state.isConnected) strings.statusConnected else strings.statusDisconnected,
                                     color = if (state.isConnected) colors.success else colors.error,
                                     fontSize = 11.sp,
                                     maxLines = 1,
@@ -314,7 +318,7 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     Icons.Default.Edit,
-                                    contentDescription = "Переименовать ТВ",
+                                    contentDescription = strings.renameTvTitle,
                                     tint = colors.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -325,6 +329,7 @@ fun HomeScreen(
 
                         // Центральный бейдж: Free / Premium
                         val isBadgePremium = subscriptionTier.contains("Premium", ignoreCase = true)
+                        val displayBadgeText = if (isBadgePremium) strings.premiumTier else strings.freeTier
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = if (isBadgePremium) Color(0xFFFFB300).copy(alpha = 0.15f) else colors.cardBackground,
@@ -341,13 +346,13 @@ fun HomeScreen(
                                 if (isBadgePremium) {
                                     Icon(
                                         Icons.Default.Star,
-                                        contentDescription = "Premium",
+                                        contentDescription = strings.premiumTier,
                                         tint = Color(0xFFFFB300),
                                         modifier = Modifier.size(13.dp)
                                     )
                                 }
                                 Text(
-                                    text = subscriptionTier,
+                                    text = displayBadgeText,
                                     color = if (isBadgePremium) Color(0xFFFFB300) else colors.textSecondary,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp
@@ -360,7 +365,7 @@ fun HomeScreen(
                 },
                 actions = {
                     IconButton(onClick = onNavigateToSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Настройки", tint = colors.textPrimary)
+                        Icon(Icons.Default.Settings, contentDescription = strings.settings, tint = colors.textPrimary)
                     }
                 }
             )
@@ -416,13 +421,13 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 Icons.Default.AddCircleOutline,
-                                contentDescription = "Добавить",
+                                contentDescription = strings.add,
                                 tint = colors.primary,
                                 modifier = Modifier.size(26.dp)
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                "Добавить",
+                                strings.add,
                                 color = colors.primary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -461,7 +466,7 @@ fun HomeScreen(
                             } else if (!isPremium && isKeyboard) {
                                 Toast.makeText(
                                     context,
-                                    "Клавиатура доступна в Premium",
+                                    strings.keyboardPremiumOnly,
                                     Toast.LENGTH_SHORT
                                 ).show()
                             } else {
@@ -492,7 +497,7 @@ fun HomeScreen(
                                     if (isLocked && !isAirMouse) {
                                         Icon(
                                             Icons.Default.Lock,
-                                            contentDescription = "Премиум",
+                                            contentDescription = strings.premiumTier,
                                             tint = colors.textSecondary,
                                             modifier = Modifier.size(11.dp)
                                         )
@@ -506,7 +511,9 @@ fun HomeScreen(
                                         shape = RoundedCornerShape(6.dp),
                                         color = if (airMouseSeconds > 60) colors.primary.copy(alpha = 0.15f) else colors.error.copy(alpha = 0.15f),
                                         border = BorderStroke(0.5.dp, if (airMouseSeconds > 60) colors.primary else colors.error),
-                                        modifier = Modifier.padding(top = 2.dp)
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .widthIn(min = 38.dp)
                                     ) {
                                         Text(
                                             text = timeStr,
@@ -515,7 +522,8 @@ fun HomeScreen(
                                             color = if (airMouseSeconds > 60) colors.primary else colors.error,
                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
                                             maxLines = 1,
-                                            softWrap = false
+                                            softWrap = false,
+                                            textAlign = TextAlign.Center
                                         )
                                     }
                                 }
@@ -582,17 +590,20 @@ fun HomeScreen(
                                 .clickable { pressKey(RemoteKeyCode.KEYCODE_DPAD_CENTER) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("OK", color = colors.dpadIcon, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text(strings.ok, color = colors.dpadIcon, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                         }
                     }
                 }
 
                 1 -> {
                     // Air Mouse Touchpad + Gyroscope + BT HID Mouse Cursor on TV
+                    var isTouchingTouchpad by remember { mutableStateOf(false) }
+                    var touchpadTouchPos by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -616,7 +627,7 @@ fun HomeScreen(
                                         uncheckedTrackColor = colors.divider
                                     )
                                 )
-                                Text("Гироскоп", color = colors.textPrimary, fontSize = 13.sp)
+                                Text(strings.gyroscope, color = colors.textPrimary, fontSize = 13.sp)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (state.isLgMode) {
@@ -636,7 +647,7 @@ fun HomeScreen(
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
-                                                "Magic Remote (Wi-Fi)",
+                                                strings.magicRemoteWifi,
                                                 fontSize = 11.sp,
                                                 color = Color(0xFFE50914),
                                                 fontWeight = FontWeight.Bold
@@ -672,7 +683,7 @@ fun HomeScreen(
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
-                                            if (state.isBtMouseConnected) "BT Курсор: ВКЛ" else "BT Мышь",
+                                            if (state.isBtMouseConnected) strings.btCursorOn else strings.btMouse,
                                             fontSize = 11.sp,
                                             color = if (state.isBtMouseConnected) colors.success else colors.actionButtonText
                                         )
@@ -683,42 +694,37 @@ fun HomeScreen(
 
                         if (!state.isLgMode && !state.isBtMouseConnected) {
                             Card(
-                                colors = CardDefaults.cardColors(containerColor = colors.surface.copy(alpha = 0.9f)),
-                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = colors.surface.copy(alpha = 0.85f)),
+                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
                                         homeViewModel.makeBluetoothDiscoverable(context)
-                                        Toast.makeText(context, "Телефон видим для ТВ 5 минут. На ТВ выберите его в 'Пульты и аксессуары'", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, strings.phoneDiscoverableToast, Toast.LENGTH_LONG).show()
                                     }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
                                         Icons.Default.BluetoothSearching,
                                         contentDescription = null,
                                         tint = colors.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            strings.mouseCursorTv,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp,
-                                            color = colors.textPrimary
-                                        )
-                                        Text(
-                                            strings.mouseCursorTvHint,
-                                            fontSize = 10.sp,
-                                            color = colors.textSecondary
-                                        )
-                                    }
+                                    Text(
+                                        strings.mouseCursorTvHint,
+                                        fontSize = 10.sp,
+                                        color = colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     Surface(
                                         color = colors.primary.copy(alpha = 0.2f),
-                                        shape = RoundedCornerShape(6.dp)
+                                        shape = RoundedCornerShape(4.dp)
                                     ) {
                                         Text(
                                             strings.connect,
@@ -751,10 +757,23 @@ fun HomeScreen(
                                     )
                                 }
                                 .pointerInput(Unit) {
-                                    detectDragGestures { change, dragAmount ->
-                                        change.consume()
-                                        homeViewModel.updateCursor(dragAmount.x, dragAmount.y)
-                                    }
+                                    detectDragGestures(
+                                        onDragStart = { offset ->
+                                            isTouchingTouchpad = true
+                                            touchpadTouchPos = offset
+                                        },
+                                        onDragEnd = {
+                                            isTouchingTouchpad = false
+                                        },
+                                        onDragCancel = {
+                                            isTouchingTouchpad = false
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            touchpadTouchPos = change.position
+                                            homeViewModel.updateCursor(dragAmount.x, dragAmount.y)
+                                        }
+                                    )
                                 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -762,12 +781,12 @@ fun HomeScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
-                                    .padding(top = 5.dp, start = 8.dp, end = 8.dp)
+                                    .padding(top = 4.dp, start = 8.dp, end = 8.dp)
                             ) {
                                 Text(
                                     strings.touchpadHint,
-                                    color = colors.textSecondary,
-                                    fontSize = 10.sp,
+                                    color = colors.textSecondary.copy(alpha = 0.7f),
+                                    fontSize = 9.5.sp,
                                     maxLines = 1
                                 )
                                 if (state.btMouseStatus.isNotBlank()) {
@@ -781,19 +800,31 @@ fun HomeScreen(
                                 }
                             }
 
-                            // Glowing Visual Cursor Dot (centered at (0, 0))
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .offset(
-                                        x = state.cursorPosition.first.dp,
-                                        y = state.cursorPosition.second.dp
-                                    )
-                                    .size(18.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.touchpadCursor)
-                                    .border(2.dp, colors.surface, CircleShape)
-                            )
+                            // Visual Cursor: follows touch directly during drag, rests in center when idle
+                            if (isTouchingTouchpad) {
+                                Box(
+                                    modifier = Modifier
+                                        .offset {
+                                            androidx.compose.ui.unit.IntOffset(
+                                                (touchpadTouchPos.x - 9.dp.toPx()).toInt(),
+                                                (touchpadTouchPos.y - 9.dp.toPx()).toInt()
+                                            )
+                                        }
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.touchpadCursor)
+                                        .border(2.dp, colors.surface, CircleShape)
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.touchpadCursor.copy(alpha = 0.6f))
+                                        .border(1.5.dp, colors.surface.copy(alpha = 0.6f), CircleShape)
+                                )
+                            }
                         }
 
                         Row(
@@ -808,7 +839,7 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.actionButton)
                             ) {
-                                Text("ОК", color = colors.actionButtonText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(strings.ok, color = colors.actionButtonText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(
                                 onClick = {
@@ -834,7 +865,7 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.actionButton)
                             ) {
-                                Text("ОК", color = colors.actionButtonText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(strings.ok, color = colors.actionButtonText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -856,17 +887,17 @@ fun HomeScreen(
                             OutlinedTextField(
                                 value = keyboardText,
                                 onValueChange = { keyboardText = it },
-                                label = { Text("Введите текст (рус/англ) для поля ввода ТВ") },
+                                label = { Text(strings.keyboardInputLabel) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 trailingIcon = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = { launchPhoneSpeechToText() }) {
-                                            Icon(Icons.Default.Mic, contentDescription = "Голосовой ввод", tint = colors.primary)
+                                            Icon(Icons.Default.Mic, contentDescription = strings.voiceInput, tint = colors.primary)
                                         }
                                         if (keyboardText.isNotEmpty()) {
                                             IconButton(onClick = { keyboardText = "" }) {
-                                                Icon(Icons.Default.Clear, contentDescription = "Очистить")
+                                                Icon(Icons.Default.Clear, contentDescription = strings.clear)
                                             }
                                         }
                                     }
@@ -893,7 +924,7 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(Icons.Default.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                        Text("Вставить на ТВ", color = Color.White, fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.SemiBold)
+                                        Text(strings.pasteToTv, color = Color.White, fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                                 OutlinedButton(
@@ -911,7 +942,7 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(Icons.Default.Keyboard, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Text("По буквам", fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.SemiBold)
+                                        Text(strings.byLetter, fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -932,7 +963,7 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Icon(Icons.Default.Backspace, contentDescription = null, modifier = Modifier.size(15.dp))
-                                        Text("Стереть", fontSize = 12.sp, maxLines = 1)
+                                        Text(strings.eraseWord, fontSize = 12.sp, maxLines = 1)
                                     }
                                 }
                                 OutlinedButton(
@@ -942,7 +973,7 @@ fun HomeScreen(
                                         .height(44.dp),
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                                 ) {
-                                    Text("Пробел", fontSize = 12.sp, maxLines = 1)
+                                    Text(strings.spaceBtn, fontSize = 12.sp, maxLines = 1)
                                 }
                                 Button(
                                     onClick = { pressKey(RemoteKeyCode.KEYCODE_ENTER) },
@@ -979,7 +1010,7 @@ fun HomeScreen(
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     homeViewModel.onMouseClick(left = false)
-                                    Toast.makeText(context, "ПКМ (Меню)", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.rightClickMenu, Toast.LENGTH_SHORT).show()
                                 }
                             )
                     ) {
@@ -1029,7 +1060,7 @@ fun HomeScreen(
                 if (state.isVoiceActive) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        "Говорите в микрофон телефона... Нажмите для отправки",
+                        strings.speakIntoMicHint,
                         color = colors.secondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
@@ -1052,7 +1083,7 @@ fun HomeScreen(
                     },
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.actionButton)
                 ) {
-                    Icon(Icons.Default.Input, contentDescription = "Источник сигнала (HDMI)", tint = colors.secondary)
+                    Icon(Icons.Default.Input, contentDescription = strings.selectSourceTitle, tint = colors.secondary)
                 }
 
                 // Отцентрированный блок управления громкостью
@@ -1069,7 +1100,7 @@ fun HomeScreen(
                         Text("VOL -", color = colors.actionButtonText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                     IconButton(onClick = { pressKey(RemoteKeyCode.KEYCODE_VOLUME_MUTE) }) {
-                        Icon(Icons.Default.VolumeOff, contentDescription = "Mute", tint = colors.textPrimary)
+                        Icon(Icons.Default.VolumeOff, contentDescription = strings.mute, tint = colors.textPrimary)
                     }
                     FilledTonalButton(
                         onClick = { pressKey(RemoteKeyCode.KEYCODE_VOLUME_UP) },
@@ -1088,7 +1119,7 @@ fun HomeScreen(
                         (context as? Activity)?.finishAffinity()
                     }
                 ) {
-                    Icon(Icons.Default.ExitToApp, contentDescription = "Выход", tint = colors.error)
+                    Icon(Icons.Default.ExitToApp, contentDescription = strings.close, tint = colors.error)
                 }
             }
         }
@@ -1099,12 +1130,12 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
             containerColor = colors.cardBackground,
-            title = { Text("Переименовать ТВ", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(strings.renameTvTitle, color = colors.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = newTvName,
                     onValueChange = { newTvName = it },
-                    label = { Text("Новое название ТВ") },
+                    label = { Text(strings.newTvNameLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1119,12 +1150,12 @@ fun HomeScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                 ) {
-                    Text("Сохранить", color = if (colors.isDark) Color.Black else Color.White, fontWeight = FontWeight.Bold)
+                    Text(strings.save, color = if (colors.isDark) Color.Black else Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = false }) {
-                    Text("Отмена", color = colors.textSecondary)
+                    Text(strings.cancel, color = colors.textSecondary)
                 }
             }
         )
@@ -1152,7 +1183,7 @@ fun HomeScreen(
                         modifier = Modifier.size(24.dp)
                     )
                     Text(
-                        "Доступно обновление",
+                        strings.updateAvailableTitle,
                         color = colors.textPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp
@@ -1162,7 +1193,7 @@ fun HomeScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Найдена новая версия $availableUpdateVersion (у вас установлена v${BuildConfig.VERSION_NAME}).",
+                        text = strings.updateAvailableDesc.format(availableUpdateVersion, BuildConfig.VERSION_NAME),
                         color = colors.textSecondary,
                         fontSize = 14.sp
                     )
@@ -1186,7 +1217,7 @@ fun HomeScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "${downloadProgress.downloadedMb} / ${downloadProgress.totalMb} МБ",
+                                text = "${downloadProgress.downloadedMb} / ${downloadProgress.totalMb} ${strings.mbUnit}",
                                 color = colors.textSecondary,
                                 fontSize = 12.sp
                             )
@@ -1202,11 +1233,11 @@ fun HomeScreen(
                             scope.launch {
                                 val ok = updateRepository.checkForUpdates()
                                 if (!ok) {
-                                    Toast.makeText(context, "Ошибка загрузки обновления", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.updateDownloadError, Toast.LENGTH_SHORT).show()
                                 }
                             }
                         } else {
-                            Toast.makeText(context, "Разрешите установку из неизвестных источников", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, strings.allowUnknownSources, Toast.LENGTH_LONG).show()
                             updateRepository.requestInstallPermission(context)
                         }
                     },
@@ -1215,7 +1246,7 @@ fun HomeScreen(
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
-                        if (downloadProgress.isDownloading) "Загрузка..." else "Обновить сейчас",
+                        if (downloadProgress.isDownloading) strings.updatingBtn else strings.updateNowBtn,
                         color = if (colors.isDark) Color.Black else Color.White,
                         fontWeight = FontWeight.Bold
                     )
@@ -1224,7 +1255,7 @@ fun HomeScreen(
             dismissButton = {
                 if (!downloadProgress.isDownloading) {
                     TextButton(onClick = { showUpdateDialog = false }) {
-                        Text("Позже", color = colors.textSecondary)
+                        Text(strings.updateLaterBtn, color = colors.textSecondary)
                     }
                 }
             }
@@ -1257,7 +1288,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Добавить в быстрый запуск",
+                        strings.addToQuickLaunch,
                         color = colors.textPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp
@@ -1265,7 +1296,7 @@ fun HomeScreen(
                     IconButton(onClick = { showManualInput = !showManualInput }) {
                         Icon(
                             if (showManualInput) Icons.Default.List else Icons.Default.Edit,
-                            contentDescription = "Режим ввода",
+                            contentDescription = strings.inputMode,
                             tint = colors.primary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -1281,21 +1312,21 @@ fun HomeScreen(
                 ) {
                     if (showManualInput) {
                         Text(
-                            "Вручную укажите название и ссылку/пакет:",
+                            strings.manualInputPrompt,
                             color = colors.textSecondary,
                             fontSize = 12.sp
                         )
                         OutlinedTextField(
                             value = shortcutTitle,
                             onValueChange = { shortcutTitle = it },
-                            label = { Text("Название (например Kinopoisk)") },
+                            label = { Text(strings.shortcutNamePrompt) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = shortcutUrl,
                             onValueChange = { shortcutUrl = it },
-                            label = { Text("Ссылка или DeepLink (например https://...)") },
+                            label = { Text(strings.shortcutUrlPrompt) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1303,7 +1334,7 @@ fun HomeScreen(
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text("Поиск приложения...") },
+                            placeholder = { Text(strings.searchAppPrompt) },
                             leadingIcon = { Icon(Icons.Default.Search, null, tint = colors.textSecondary) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -1319,7 +1350,7 @@ fun HomeScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     CircularProgressIndicator(color = colors.primary, modifier = Modifier.size(32.dp))
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    Text("Опрос приложений на ТВ...", color = colors.textSecondary, fontSize = 12.sp)
+                                    Text(strings.queryingTvApps, color = colors.textSecondary, fontSize = 12.sp)
                                 }
                             }
                         } else if (filteredApps.isEmpty()) {
@@ -1330,7 +1361,7 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    if (searchQuery.isBlank()) "Все доступные приложения уже добавлены" else "Приложение не найдено",
+                                    if (searchQuery.isBlank()) strings.allAppsAdded else strings.appNotFound,
                                     color = colors.textSecondary,
                                     fontSize = 13.sp
                                 )
@@ -1386,7 +1417,7 @@ fun HomeScreen(
                                                     )
                                                     if (candidate.isInstalledOnTv) {
                                                         Text(
-                                                            "Установлено на ТВ",
+                                                            strings.installedOnTv,
                                                             color = colors.success,
                                                             fontSize = 11.sp
                                                         )
@@ -1434,7 +1465,7 @@ fun HomeScreen(
                         (!showManualInput && selectedCandidate != null),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.success)
                 ) {
-                    Text("Добавить", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(strings.add, color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1443,14 +1474,13 @@ fun HomeScreen(
                     selectedCandidate = null
                     showManualInput = false
                 }) {
-                    Text("Отмена", color = colors.textSecondary)
+                    Text(strings.cancel, color = colors.textSecondary)
                 }
             }
         )
     }
 
     // Source / HDMI Selection Dialog
-    // Позволяет выбрать конкретный вход (HDMI 1, HDMI 2, HDMI 3 или системное меню входов)
     if (showSourceDialog) {
         AlertDialog(
             onDismissRequest = { showSourceDialog = false },
@@ -1459,7 +1489,7 @@ fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Input, contentDescription = null, tint = colors.secondary)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Выбор источника сигнала", color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(strings.selectSourceTitle, color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
             },
             text = {
@@ -1468,7 +1498,7 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "Выберите вход телевизора для переключения:",
+                        strings.selectSourcePrompt,
                         color = colors.textSecondary,
                         fontSize = 13.sp
                     )
@@ -1517,13 +1547,13 @@ fun HomeScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Меню входов ТВ (Source / Input)", color = colors.primary)
+                        Text(strings.hdmiMenu, color = colors.primary)
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showSourceDialog = false }) {
-                    Text("Отмена", color = colors.textSecondary)
+                    Text(strings.cancel, color = colors.textSecondary)
                 }
             }
         )
@@ -1536,18 +1566,18 @@ fun HomeScreen(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.BluetoothSearching, contentDescription = null, tint = colors.primary)
-                    Text("Сопряжение Bluetooth с ТВ", color = colors.textPrimary, fontWeight = FontWeight.Bold)
+                    Text(strings.btPairingTitle, color = colors.textPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Телевизор \"$devName\" требует сопряжения для работы курсора мыши.",
+                        strings.btPairingPrompt.format(devName),
                         color = colors.textPrimary,
                         fontSize = 14.sp
                     )
                     Text(
-                        "1. Подтвердите запрос на экране ТВ (или на телефоне).\n2. Либо на ТВ откройте «Настройки» ➔ «Пульты и аксессуары» ➔ «Добавить устройство» и нажмите кнопку ниже, чтобы ТВ увидел телефон.",
+                        strings.btPairingInstructions,
                         color = colors.textSecondary,
                         fontSize = 13.sp
                     )
@@ -1561,12 +1591,12 @@ fun HomeScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                 ) {
-                    Text("Сделать телефон видимым", color = Color.White)
+                    Text(strings.makePhoneDiscoverable, color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { homeViewModel.dismissBtPairingPrompt() }) {
-                    Text("Понятно", color = colors.textSecondary)
+                    Text(strings.gotIt, color = colors.textSecondary)
                 }
             }
         )
@@ -1619,7 +1649,7 @@ fun HomeScreen(
                         homeViewModel.dismissAirMouseAdDialog()
                         onNavigateToSettings()
                     }) {
-                        Text("Промокод", color = colors.textSecondary)
+                        Text(strings.promoCodeTitle, color = colors.textSecondary)
                     }
                 }
             }
@@ -1645,6 +1675,7 @@ private fun ShortcutTile(
     onDelete: (() -> Unit)?
 ) {
     val colors = AppTheme.colors
+    val strings = AppTheme.strings
     Card(
         colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
         shape = RoundedCornerShape(14.dp),
@@ -1657,7 +1688,7 @@ private fun ShortcutTile(
             if (onDelete != null) {
                 Icon(
                     Icons.Default.Close,
-                    contentDescription = "Удалить ярлык",
+                    contentDescription = strings.deleteShortcut,
                     tint = colors.textSecondary,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -1680,8 +1711,15 @@ private fun ShortcutTile(
                     modifier = Modifier.size(26.dp)
                 )
                 Spacer(modifier = Modifier.height(4.dp))
+                val displayTitle = when (shortcut.title) {
+                    "Браузер", "Browser" -> strings.shortcutBrowser
+                    "YouTube" -> strings.shortcutYouTube
+                    "Netflix" -> strings.shortcutNetflix
+                    "Prime Video" -> strings.shortcutPrimeVideo
+                    else -> shortcut.title
+                }
                 Text(
-                    text = shortcut.title,
+                    text = displayTitle,
                     color = colors.textPrimary,
                     fontSize = 11.sp,
                     maxLines = 1,

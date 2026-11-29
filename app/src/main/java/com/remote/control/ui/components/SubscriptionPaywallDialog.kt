@@ -90,9 +90,9 @@ enum class SubscriptionPlan(
     }
 
     fun getSavings(strings: com.remote.control.i18n.AppStrings): String? = when (this) {
-        ANNUAL -> strings.savings40
-        LIFETIME -> strings.oneTimePurchase
-        else -> null
+        MONTHLY -> strings.savings1Month
+        ANNUAL -> strings.savings1Year
+        LIFETIME -> strings.savingsLifetime
     }
 }
 
@@ -160,7 +160,7 @@ fun SubscriptionPaywallDialog(
                             onClick = onDismiss,
                             modifier = Modifier.size(32.dp)
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Закрыть", tint = colors.textSecondary)
+                            Icon(Icons.Default.Close, contentDescription = strings.close, tint = colors.textSecondary)
                         }
                     }
 
@@ -334,7 +334,7 @@ fun SubscriptionPaywallDialog(
                     }
 
                     Text(
-                        text = "Тестовый режим интерфейса: реальное списание средств не производится",
+                        text = strings.testModeNotice,
                         color = colors.textSecondary.copy(alpha = 0.8f),
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center
@@ -346,18 +346,18 @@ fun SubscriptionPaywallDialog(
                     ) {
                         TextButton(
                             onClick = {
-                                Toast.makeText(context, "Покупки успешно восстановлены (Premium активен)", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, strings.purchasesRestored, Toast.LENGTH_SHORT).show()
                                 onPlanActivated(SubscriptionPlan.ANNUAL)
                                 onDismiss()
                             }
                         ) {
-                            Text("Восстановить покупки", color = colors.primary, fontSize = 12.sp)
+                            Text(strings.restorePurchases, color = colors.primary, fontSize = 12.sp)
                         }
 
                         Text("•", color = colors.textSecondary, fontSize = 12.sp)
 
                         TextButton(onClick = onDismiss) {
-                            Text("Позже", color = colors.textSecondary, fontSize = 12.sp)
+                            Text(strings.updateLaterBtn, color = colors.textSecondary, fontSize = 12.sp)
                         }
                     }
                 }

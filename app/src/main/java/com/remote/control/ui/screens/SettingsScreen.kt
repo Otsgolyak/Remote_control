@@ -73,9 +73,9 @@ fun SettingsScreen(
     val deviceIp = state.selectedDeviceIp
     val isAdbAvailable = state.isConnected && !state.isSamsungMode && !state.isLgMode && deviceIp != null
     val connectionWarning = when {
-        state.isSamsungMode -> "Функции ADB доступны только для Android TV"
-        state.isLgMode -> "Функции ADB доступны только для Android TV"
-        !state.isConnected || deviceIp == null -> "Подключитесь к Android TV для работы с ADB"
+        state.isSamsungMode -> strings.adbOnlyAndroidTv
+        state.isLgMode -> strings.adbOnlyAndroidTv
+        !state.isConnected || deviceIp == null -> strings.connectToAndroidTvForAdb
         else -> null
     }
 
@@ -85,14 +85,14 @@ fun SettingsScreen(
         if (uri != null) {
             if (deviceIp != null && isAdbAvailable) {
                 activeAdbTask = "apk"
-                Toast.makeText(context, "Передача и установка APK на ТВ...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, strings.transferringApk, Toast.LENGTH_SHORT).show()
                 scope.launch {
                     val res = AdbCleaner.installCustomApk(context, deviceIp, uri)
                     activeAdbTask = null
                     cleanResultDialog = res
                 }
             } else {
-                Toast.makeText(context, "Подключитесь к Android TV для установки APK", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, strings.connectToAndroidTvForApk, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -254,13 +254,13 @@ fun SettingsScreen(
                         )
                         Column {
                             Text(
-                                "Тема оформления",
+                                strings.themeTitle,
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
                             )
                             Text(
-                                if (isDarkTheme) "Тёмная тема активна" else "Светлая тема активна",
+                                if (isDarkTheme) strings.darkThemeActive else strings.lightThemeActive,
                                 color = colors.textSecondary,
                                 fontSize = 12.sp
                             )
@@ -310,13 +310,13 @@ fun SettingsScreen(
                             )
                             Column {
                                 Text(
-                                    "Тарифный план",
+                                    strings.subscriptionCardTitle,
                                     color = colors.textPrimary,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp
                                 )
                                 Text(
-                                    "Текущий статус: $subscriptionTier",
+                                    "${strings.currentStatus}: $subscriptionTier",
                                     color = colors.textSecondary,
                                     fontSize = 12.sp
                                 )
@@ -353,7 +353,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (isPremium) "Сменить тариф (Тест Paywall)" else "Выбрать тариф (Месяц / Год / Навсегда)",
+                            text = if (isPremium) strings.changePlanTest else strings.selectPlanChoose,
                             color = if (isPremium) colors.primary else Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
@@ -368,7 +368,7 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = promoCodeInput,
                             onValueChange = { promoCodeInput = it },
-                            placeholder = { Text("Введите промокод (1 или 2)", fontSize = 13.sp) },
+                            placeholder = { Text(strings.enterPromoHint, fontSize = 13.sp) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
@@ -377,10 +377,10 @@ fun SettingsScreen(
                             onClick = {
                                 val result = homeViewModel.applyPromoCode(promoCodeInput)
                                 if (result != null) {
-                                    Toast.makeText(context, "Активирован тариф: $result", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "${strings.planActivatedResult}: $result", Toast.LENGTH_SHORT).show()
                                     promoCodeInput = ""
                                 } else {
-                                    Toast.makeText(context, "Неверный промокод", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.invalidPromo, Toast.LENGTH_SHORT).show()
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
@@ -414,13 +414,13 @@ fun SettingsScreen(
                     ) {
                         Column {
                             Text(
-                                "Реклама и монетизация",
+                                strings.adsSection,
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp
                             )
                             Text(
-                                "Управление для тестов и разработки",
+                                strings.adsSubtitle,
                                 color = colors.textSecondary,
                                 fontSize = 12.sp
                             )
@@ -434,13 +434,13 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Режим разработчика (Bypass)",
+                                strings.devBypassTitle,
                                 color = colors.textPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                "Полностью отключает всю рекламу и таймеры, чтобы не мешать тестированию",
+                                strings.devBypassDesc,
                                 color = colors.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -454,7 +454,7 @@ fun SettingsScreen(
                     Divider(color = colors.cardBorder, thickness = 0.5.dp)
 
                     Text(
-                        "Остаток таймера аэромыши: ${airMouseSec / 60} мин ${airMouseSec % 60} сек",
+                        "${strings.airMouseRemaining}: ${airMouseSec / 60} ${strings.minUnit} ${airMouseSec % 60} ${strings.secUnit}",
                         color = colors.textSecondary,
                         fontSize = 12.sp
                     )
@@ -467,18 +467,18 @@ fun SettingsScreen(
                             onClick = { homeViewModel.addAirMouseMinutes(5) },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("+5 минут", fontSize = 12.sp)
+                            Text(strings.add5Min, fontSize = 12.sp)
                         }
                         OutlinedButton(
                             onClick = { homeViewModel.setAirMouseSeconds(0) },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Сбросить в 0", fontSize = 12.sp)
+                            Text(strings.resetToZero, fontSize = 12.sp)
                         }
                     }
 
                     Text(
-                        "Тестовый запуск форматов рекламы:",
+                        strings.testAdsTitle,
                         color = colors.textPrimary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp
@@ -498,7 +498,7 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("При запуске", color = colors.primary, fontSize = 11.sp, maxLines = 1)
+                            Text(strings.testAdLaunch, color = colors.primary, fontSize = 11.sp, maxLines = 1)
                         }
                         Button(
                             onClick = {
@@ -510,7 +510,7 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("После 5 мин", color = colors.primary, fontSize = 11.sp, maxLines = 1)
+                            Text(strings.testAdExpired, color = colors.primary, fontSize = 11.sp, maxLines = 1)
                         }
                     }
                 }
@@ -525,7 +525,7 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        "Чувствительность аэромыши (Air Mouse): ${"%.1f".format(state.mouseSensitivity)}x",
+                        "${strings.airMouseSensitivity}: ${"%.1f".format(state.mouseSensitivity)}x",
                         color = colors.textPrimary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
@@ -573,7 +573,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                "Очистка кэша ТВ",
+                                strings.clearCacheTitle,
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
@@ -609,7 +609,7 @@ fun SettingsScreen(
                     }
 
                     Text(
-                        "Очищает системный кэш приложений и временные файлы в памяти Android TV, освобождая оперативную и постоянную память.",
+                        strings.clearCacheDesc,
                         color = colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
@@ -619,12 +619,12 @@ fun SettingsScreen(
                         enabled = isPremium && isAdbAvailable && activeAdbTask == null,
                         onClick = {
                             if (!isPremium) {
-                                Toast.makeText(context, "Для использования этой функции приобретите премиум", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, strings.premiumRequiredHint, Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
                             if (deviceIp != null) {
                                 activeAdbTask = "cache"
-                                Toast.makeText(context, "Очистка кэша ТВ по ADB...", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, strings.cleaningCacheAdb, Toast.LENGTH_SHORT).show()
                                 scope.launch {
                                     val res = AdbCleaner.cleanCache(context, deviceIp)
                                     activeAdbTask = null
@@ -655,7 +655,7 @@ fun SettingsScreen(
                                 )
                             }
                             Text(
-                                if (activeAdbTask == "cache") "Очистка кэша..." else "Очистить кэш",
+                                if (activeAdbTask == "cache") strings.clearCacheRunning else strings.cleanCacheBtn,
                                 color = if (isPremium) Color.White else colors.actionButtonText,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
@@ -665,7 +665,7 @@ fun SettingsScreen(
 
                     if (!isPremium) {
                         Text(
-                            "Доступно в Premium подписке. Активируйте промокод выше.",
+                            strings.premiumRequiredHint,
                             color = Color(0xFFFFB300),
                             fontSize = 11.sp
                         )
@@ -709,7 +709,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                "Блокировка рекламы",
+                                strings.adBlockTitle,
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
@@ -745,7 +745,7 @@ fun SettingsScreen(
                     }
 
                     Text(
-                        "Включает приватный AdGuard DNS (DoT), отключает рекламный ID и встроенные рекламные службы Xiaomi и Google TV.",
+                        strings.adBlockDesc,
                         color = colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
@@ -759,12 +759,12 @@ fun SettingsScreen(
                             enabled = isPremium && isAdbAvailable && activeAdbTask == null,
                             onClick = {
                                 if (!isPremium) {
-                                    Toast.makeText(context, "Для использования этой функции приобретите премиум", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.premiumRequiredHint, Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }
                                 if (deviceIp != null) {
                                     activeAdbTask = "ads"
-                                    Toast.makeText(context, "Блокировка рекламы по ADB...", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.blockingAdsAdb, Toast.LENGTH_SHORT).show()
                                     scope.launch {
                                         val res = AdbCleaner.blockAds(context, deviceIp)
                                         activeAdbTask = null
@@ -795,7 +795,7 @@ fun SettingsScreen(
                                     )
                                 }
                                 Text(
-                                    if (activeAdbTask == "ads") "Блокировка..." else "Блокировать рекламу",
+                                    if (activeAdbTask == "ads") strings.blockingAds else strings.blockAdsBtn,
                                     color = if (isPremium) Color.White else colors.actionButtonText,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
@@ -807,12 +807,12 @@ fun SettingsScreen(
                             enabled = isPremium && isAdbAvailable && activeAdbTask == null,
                             onClick = {
                                 if (!isPremium) {
-                                    Toast.makeText(context, "Для использования этой функции приобретите премиум", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.premiumRequiredHint, Toast.LENGTH_SHORT).show()
                                     return@OutlinedButton
                                 }
                                 if (deviceIp != null) {
                                     activeAdbTask = "restore"
-                                    Toast.makeText(context, "Восстановление настроек ТВ...", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.restoringTvSettings, Toast.LENGTH_SHORT).show()
                                     scope.launch {
                                         val res = AdbCleaner.restoreTv(context, deviceIp)
                                         activeAdbTask = null
@@ -826,7 +826,7 @@ fun SettingsScreen(
                             border = BorderStroke(1.dp, colors.cardBorder)
                         ) {
                             Text(
-                                if (activeAdbTask == "restore") "Сброс..." else "Сброс",
+                                if (activeAdbTask == "restore") strings.resettingTvSettings else strings.resetTvSettings,
                                 color = colors.textSecondary,
                                 fontSize = 12.sp
                             )
@@ -835,7 +835,7 @@ fun SettingsScreen(
 
                     if (!isPremium) {
                         Text(
-                            "Доступно в Premium подписке. Активируйте промокод выше.",
+                            strings.premiumRequiredHint,
                             color = Color(0xFFFFB300),
                             fontSize = 11.sp
                         )
@@ -879,7 +879,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                "Установка файлов и приложений",
+                                strings.installFilesSection,
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
@@ -915,7 +915,7 @@ fun SettingsScreen(
                     }
 
                     Text(
-                        "Установка медиа-комбайна Media Station X (msx.cc.ua) для бесплатного просмотра фильмов и ТВ, либо установка любого APK-файла со смартфона на ТВ.",
+                        strings.installFilesDesc,
                         color = colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
@@ -929,12 +929,12 @@ fun SettingsScreen(
                             enabled = isPremium && isAdbAvailable && activeAdbTask == null,
                             onClick = {
                                 if (!isPremium) {
-                                    Toast.makeText(context, "Для использования этой функции приобретите премиум", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.premiumRequiredHint, Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }
                                 if (deviceIp != null) {
                                     activeAdbTask = "msx"
-                                    Toast.makeText(context, "Установка Media Station X по ADB...", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.installMsxAdb, Toast.LENGTH_SHORT).show()
                                     scope.launch {
                                         val res = AdbCleaner.installMsx(context, deviceIp)
                                         activeAdbTask = null
@@ -965,7 +965,7 @@ fun SettingsScreen(
                                     )
                                 }
                                 Text(
-                                    if (activeAdbTask == "msx") "Установка..." else "Установить MSX",
+                                    if (activeAdbTask == "msx") strings.installingBtn else strings.installMsxBtn,
                                     color = if (isPremium) Color.White else colors.actionButtonText,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
@@ -977,13 +977,13 @@ fun SettingsScreen(
                             enabled = isPremium && isAdbAvailable && activeAdbTask == null,
                             onClick = {
                                 if (!isPremium) {
-                                    Toast.makeText(context, "Для использования этой функции приобретите премиум", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.premiumRequiredHint, Toast.LENGTH_SHORT).show()
                                     return@OutlinedButton
                                 }
                                 try {
                                     apkPickerLauncher.launch("*/*")
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "Не удалось открыть выбор файлов: ${e.message}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "${strings.filePickerError}: ${e.message}", Toast.LENGTH_SHORT).show()
                                 }
                             },
                             modifier = Modifier.weight(1.1f),
@@ -1010,7 +1010,7 @@ fun SettingsScreen(
                                     )
                                 }
                                 Text(
-                                    if (activeAdbTask == "apk") "Установка..." else "Выбрать APK",
+                                    if (activeAdbTask == "apk") strings.installingBtn else strings.chooseApkBtn,
                                     color = colors.textPrimary,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 12.sp
@@ -1021,7 +1021,7 @@ fun SettingsScreen(
 
                     if (!isPremium) {
                         Text(
-                            "Доступно в Premium подписке. Активируйте промокод выше.",
+                            strings.premiumRequiredHint,
                             color = Color(0xFFFFB300),
                             fontSize = 11.sp
                         )
@@ -1051,7 +1051,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "Версия приложения",
+                            strings.versionTitle,
                             color = colors.textPrimary,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp
@@ -1090,7 +1090,7 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "${downloadProgress.downloadedMb} / ${downloadProgress.totalMb} МБ",
+                                "${downloadProgress.downloadedMb} / ${downloadProgress.totalMb} ${strings.mbUnit}",
                                 color = colors.textSecondary,
                                 fontSize = 12.sp
                             )
@@ -1101,15 +1101,15 @@ fun SettingsScreen(
                         enabled = !downloadProgress.isDownloading,
                         onClick = {
                             if (updateRepository.canInstall()) {
-                                Toast.makeText(context, "Проверка и загрузка с GitHub...", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, strings.checkingGithubUpdate, Toast.LENGTH_SHORT).show()
                                 scope.launch {
                                     val ok = updateRepository.checkForUpdates()
                                     if (!ok) {
-                                        Toast.makeText(context, "У вас уже последняя версия или ошибка сети", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, strings.latestVersionOrError, Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             } else {
-                                Toast.makeText(context, "Разрешите установку из неизвестных источников", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, strings.allowUnknownSources, Toast.LENGTH_LONG).show()
                                 updateRepository.requestInstallPermission(context)
                             }
                         },
@@ -1128,7 +1128,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                if (downloadProgress.isDownloading) "Загрузка обновления..." else "Проверить и обновить с GitHub",
+                                if (downloadProgress.isDownloading) strings.updatingBtn else strings.checkUpdateGithubBtn,
                                 color = if (colors.isDark) Color.Black else Color.White,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1164,7 +1164,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            "Обратная связь",
+                            strings.feedbackSection,
                             color = colors.primary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
@@ -1176,16 +1176,16 @@ fun SettingsScreen(
                     enabled = !isSendingBugReport,
                     onClick = {
                         isSendingBugReport = true
-                        Toast.makeText(context, "Отправка баг-репорта на GitHub...", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, strings.sendingBugReport, Toast.LENGTH_SHORT).show()
                         scope.launch {
                             val result = BugReportSender.sendReport()
                             isSendingBugReport = false
                             when (result) {
                                 is BugReportResult.Success -> {
-                                    Toast.makeText(context, "✅ Репорт #${result.issueNumber} успешно отправлен разработчику!", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, strings.reportSentSuccess.format(result.issueNumber), Toast.LENGTH_LONG).show()
                                 }
                                 is BugReportResult.Error -> {
-                                    Toast.makeText(context, "❌ Не удалось отправить: ${result.message}", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "${strings.reportSendFailed}: ${result.message}", Toast.LENGTH_LONG).show()
                                 }
                             }
                         }
@@ -1217,7 +1217,7 @@ fun SettingsScreen(
                             )
                         }
                         Text(
-                            if (isSendingBugReport) "Отправка..." else "Баг-репорт",
+                            if (isSendingBugReport) strings.sendingBtn else strings.bugReportBtn,
                             color = colors.warning,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
@@ -1253,7 +1253,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                "Журнал событий (Логи)",
+                                strings.logsSection,
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
@@ -1269,7 +1269,7 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    if (isLogsExpanded) "Скрыть" else "Показать",
+                                    if (isLogsExpanded) strings.hideLogs else strings.showLogs,
                                     color = colors.primary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -1293,7 +1293,7 @@ fun SettingsScreen(
                                 onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("RemoteLogs", logsText))
-                                    Toast.makeText(context, "Логи скопированы в буфер обмена", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.logsCopied, Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(8.dp),
@@ -1311,14 +1311,14 @@ fun SettingsScreen(
                                         tint = colors.textSecondary,
                                         modifier = Modifier.size(14.dp)
                                     )
-                                    Text("Копировать", fontSize = 11.sp, color = colors.textPrimary)
+                                    Text(strings.copyLogs, fontSize = 11.sp, color = colors.textPrimary)
                                 }
                             }
 
                             OutlinedButton(
                                 onClick = {
                                     Logger.clearLogs()
-                                    Toast.makeText(context, "Журнал логов очищен", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, strings.logsCleared, Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(8.dp),
@@ -1336,7 +1336,7 @@ fun SettingsScreen(
                                         tint = colors.error,
                                         modifier = Modifier.size(14.dp)
                                     )
-                                    Text("Очистить", fontSize = 11.sp, color = colors.error)
+                                    Text(strings.clearLogs, fontSize = 11.sp, color = colors.error)
                                 }
                             }
                         }
@@ -1353,7 +1353,7 @@ fun SettingsScreen(
                                 .verticalScroll(rememberScrollState())
                         ) {
                             Text(
-                                text = logsText.ifBlank { "Логи пусты" },
+                                text = logsText.ifBlank { strings.logsEmpty },
                                 color = if (colors.isDark) Color(0xFF34C759) else Color(0xFF1B5E20),
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp
@@ -1371,7 +1371,7 @@ fun SettingsScreen(
             containerColor = colors.cardBackground,
             title = {
                 Text(
-                    if (result.success) "Операция выполнена успешно" else "Результат операции",
+                    if (result.success) strings.operationSuccess else strings.operationResult,
                     color = if (result.success) colors.success else colors.error,
                     fontWeight = FontWeight.Bold
                 )
@@ -1393,7 +1393,7 @@ fun SettingsScreen(
                     onClick = { cleanResultDialog = null },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                 ) {
-                    Text("OK", color = if (colors.isDark) Color.Black else Color.White, fontWeight = FontWeight.Bold)
+                    Text(strings.ok, color = if (colors.isDark) Color.Black else Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -1409,7 +1409,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Default.Email, contentDescription = null, tint = colors.primary)
-                    Text("Обратная связь", color = colors.textPrimary, fontWeight = FontWeight.Bold)
+                    Text(strings.feedbackDialogTitle, color = colors.textPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             text = {
@@ -1418,7 +1418,7 @@ fun SettingsScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        "Напишите ваше имя и текст обращения. Сообщение и диагностические логи будут отправлены напрямую разработчику.",
+                        strings.feedbackDialogDesc,
                         color = colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
@@ -1427,7 +1427,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = feedbackSenderName,
                         onValueChange = { feedbackSenderName = it },
-                        label = { Text("Ваше имя (необязательно)") },
+                        label = { Text(strings.yourNameOptional) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -1443,8 +1443,8 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = feedbackMessageText,
                         onValueChange = { feedbackMessageText = it },
-                        label = { Text("Текст письма / описание проблемы") },
-                        placeholder = { Text("Опишите, что произошло или ваше пожелание...") },
+                        label = { Text(strings.problemDescription) },
+                        placeholder = { Text(strings.feedbackPlaceholder) },
                         minLines = 3,
                         maxLines = 6,
                         modifier = Modifier.fillMaxWidth(),
@@ -1471,7 +1471,7 @@ fun SettingsScreen(
                             )
                         )
                         Text(
-                            "Прикрепить журнал событий (логи)",
+                            strings.attachLogsCheckbox,
                             color = colors.textPrimary,
                             fontSize = 12.sp
                         )
@@ -1492,12 +1492,12 @@ fun SettingsScreen(
                             isSendingFeedback = false
                             when (result) {
                                 is BugReportResult.Success -> {
-                                    Toast.makeText(context, "✅ Ваше сообщение успешно отправлено разработчику!", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, strings.feedbackSentSuccess, Toast.LENGTH_LONG).show()
                                     showFeedbackDialog = false
                                     feedbackMessageText = ""
                                 }
                                 is BugReportResult.Error -> {
-                                    Toast.makeText(context, "Не удалось отправить напрямую (${result.message}). Открываем почту...", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, strings.feedbackFallbackEmail.format(result.message), Toast.LENGTH_LONG).show()
                                     Logger.sendFeedbackByEmail(
                                         context = context,
                                         senderName = feedbackSenderName,
@@ -1524,7 +1524,7 @@ fun SettingsScreen(
                             )
                         }
                         Text(
-                            if (isSendingFeedback) "Отправка..." else "Отправить",
+                            if (isSendingFeedback) strings.sendingBtn else strings.sendReport,
                             color = if (colors.isDark) Color.Black else Color.White,
                             fontWeight = FontWeight.Bold
                         )
@@ -1533,7 +1533,7 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showFeedbackDialog = false }) {
-                    Text("Отмена", color = colors.textSecondary)
+                    Text(strings.cancel, color = colors.textSecondary)
                 }
             }
         )
