@@ -36,14 +36,15 @@ fun AdBannerView(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .defaultMinSize(minHeight = 50.dp)
+            .wrapContentHeight()
             .background(colors.cardBackground.copy(alpha = 0.95f))
             .border(0.5.dp, colors.cardBorder),
         contentAlignment = Alignment.Center
     ) {
         if (!adLoadFailed) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.wrapContentSize(),
                 factory = { context ->
                     try {
                         val adView = com.google.android.gms.ads.AdView(context).apply {

@@ -407,14 +407,6 @@ fun HomeScreen(
             }
 
             // 2. Mode Switcher Tabs
-            val isPremium = subscriptionTier.equals("Premium", ignoreCase = true)
-
-            LaunchedEffect(isPremium) {
-                if (!isPremium && (selectedTab == 1 || selectedTab == 2)) {
-                    selectedTab = 0
-                }
-            }
-
             TabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = colors.cardBackground,
@@ -454,40 +446,52 @@ fun HomeScreen(
                             }
                         },
                         text = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = if (isLocked) Modifier.alpha(0.6f) else Modifier
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = if (isLocked && !isAirMouse) Modifier.alpha(0.6f) else Modifier
                             ) {
-                                Text(
-                                    title,
-                                    color = if (selectedTab == index) colors.primary else colors.textSecondary,
-                                    fontSize = 13.sp
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = title,
+                                        color = if (selectedTab == index) colors.primary else colors.textSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    if (isLocked && !isAirMouse) {
+                                        Icon(
+                                            Icons.Default.Lock,
+                                            contentDescription = "Премиум",
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                    }
+                                }
                                 if (isAirMouse && !isPremium) {
                                     val minutes = airMouseSeconds / 60
                                     val secs = airMouseSeconds % 60
                                     val timeStr = "%02d:%02d".format(minutes, secs)
                                     Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = if (airMouseSeconds > 60) colors.primary.copy(alpha = 0.2f) else colors.error.copy(alpha = 0.2f),
-                                        border = BorderStroke(0.5.dp, if (airMouseSeconds > 60) colors.primary else colors.error)
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (airMouseSeconds > 60) colors.primary.copy(alpha = 0.15f) else colors.error.copy(alpha = 0.15f),
+                                        border = BorderStroke(0.5.dp, if (airMouseSeconds > 60) colors.primary else colors.error),
+                                        modifier = Modifier.padding(top = 2.dp)
                                     ) {
                                         Text(
                                             text = timeStr,
-                                            fontSize = 10.sp,
+                                            fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (airMouseSeconds > 60) colors.primary else colors.error,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
-                                } else if (isLocked) {
-                                    Icon(
-                                        Icons.Default.Lock,
-                                        contentDescription = "Премиум",
-                                        tint = colors.textSecondary,
-                                        modifier = Modifier.size(13.dp)
-                                    )
                                 }
                             }
                         }
@@ -725,12 +729,13 @@ fun HomeScreen(
                                         change.consume()
                                         homeViewModel.updateCursor(dragAmount.x, dragAmount.y)
                                     }
-                                },
-                            contentAlignment = Alignment.Center
+                                }
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(8.dp)
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 10.dp)
                             ) {
                                 Text(
                                     "Тачпад (свайп = курсор, тап = ОК, 2x тап = центр)",
