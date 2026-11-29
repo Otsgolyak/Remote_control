@@ -3,6 +3,8 @@ package com.remote.control
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import java.io.File
+import java.util.Date
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,11 +68,35 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Logger.init(applicationContext)
-        com.remote.control.ads.AdManager.init(applicationContext)
-        UpdateRepositoryImpl(applicationContext).cleanupOldApks(applicationContext)
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                Logger.log("FATAL CRASH on thread ${thread.name}: ${throwable.stackTraceToString()}")
+                val crashFile = File(applicationContext.filesDir, "crash.txt")
+                crashFile.writeText("Crash on ${Date()}:\n${throwable.stackTraceToString()}")
+            } catch (_: Throwable) {}
+        }
 
-        requestPermissionsOnce()
+        try {
+            Logger.init(applicationContext)
+        } catch (_: Throwable) {}
+
+        try {
+            com.remote.control.ads.AdManager.init(applicationContext)
+        } catch (e: Throwable) {
+            Logger.log("Ошибка инициализации AdManager: ${e.message}")
+        }
+
+        try {
+            UpdateRepositoryImpl(applicationContext).cleanupOldApks(applicationContext)
+        } catch (e: Throwable) {
+            Logger.log("Ошибка очистки APK: ${e.message}")
+        }
+
+        try {
+            requestPermissionsOnce()
+        } catch (e: Throwable) {
+            Logger.log("Ошибка запроса разрешений: ${e.message}")
+        }
 
         setContent {
             AppRoot()

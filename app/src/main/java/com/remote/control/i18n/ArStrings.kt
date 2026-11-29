@@ -185,7 +185,7 @@ val ArStrings = AppStrings(
 
     // Update Dialog
     updateAvailableTitle = "تحديث جديد متوفر!",
-    updateAvailableDesc = "يتوفر إصدار جديد من تطبيق Magic Wand. نوصي بالتحديث للحصول على أحدث الميزات والإصلاحات.",
+    updateAvailableDesc = "يتوفر إصدار جديد %s من التطبيق (لديك v%s). نوصي بالتحديث.",
     updateDownloadError = "حدث خطأ أثناء تنزيل التحديث. يرجى المحاولة لاحقاً.",
     allowUnknownSources = "يرجى السماح بتثبيت التطبيقات من هذا المصدر في إعدادات الأمان.",
     updatingBtn = "جارٍ التحديث...",
@@ -269,7 +269,7 @@ val ArStrings = AppStrings(
     helpPairedDesc = "استخدم هذا الخيار إذا كان الهاتف مقترناً مسبقاً بالتلفاز ولا يظهر الرمز.",
     helpSamsungDesc = "لتلفزيونات Samsung و LG، تأكد من تأكيد الإذن المعروض على الشاشة.",
     enterPinTitle = "أدخل رمز PIN من شاشة التلفاز",
-    enterPinPrompt = "أدخل الرمز المكون من 4 أرقام الذي يظهر الآن على التلفاز:",
+    enterPinPrompt = "أدخل الرمز المكون من 6 أرقام الذي يظهر الآن على شاشة %s (%s):",
     pinLabel = "رمز PIN",
     confirm = "تأكيد",
 

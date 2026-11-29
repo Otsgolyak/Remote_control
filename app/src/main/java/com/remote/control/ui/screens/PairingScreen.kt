@@ -116,7 +116,7 @@ fun PairingScreen(
             if (savedDevices.isNotEmpty()) {
                 item {
                     Text(
-                        strings.savedTvsCount.format(savedDevices.size),
+                        runCatching { strings.savedTvsCount.format(savedDevices.size) }.getOrDefault("${savedDevices.size}"),
                         color = colors.primary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
@@ -350,7 +350,7 @@ fun PairingScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        strings.discoveredTvsCount.format(state.discoveredDevices.size),
+                        runCatching { strings.discoveredTvsCount.format(state.discoveredDevices.size) }.getOrDefault("${state.discoveredDevices.size}"),
                         color = colors.secondary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
@@ -856,8 +856,17 @@ fun PairingScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val pinPromptText = remember(state.pendingPairingName, state.pendingPairingIp, strings.enterPinPrompt) {
+                        runCatching {
+                            strings.enterPinPrompt.format(state.pendingPairingName ?: "", state.pendingPairingIp ?: "")
+                        }.getOrElse {
+                            runCatching {
+                                strings.enterPinPrompt.format("${state.pendingPairingName} (${state.pendingPairingIp})")
+                            }.getOrElse { strings.enterPinPrompt }
+                        }
+                    }
                     Text(
-                        strings.enterPinPrompt.format("${state.pendingPairingName} (${state.pendingPairingIp})"),
+                        pinPromptText,
                         color = colors.textSecondary,
                         fontSize = 13.sp
                     )
