@@ -20,6 +20,7 @@ private val jsonConfig = Json {
     ignoreUnknownKeys = true
     coerceInputValues = true
     encodeDefaults = true
+    isLenient = true
 }
 
 @Serializable
@@ -179,56 +180,72 @@ class DeviceRepository(private val context: Context) {
     }
 
     suspend fun removeDevice(ip: String) {
-        context.dataStore.edit { preferences ->
-            val json = preferences[DEVICES_KEY] ?: "[]"
-            val currentList = try {
-                jsonConfig.decodeFromString<List<Device>>(json).toMutableList()
-            } catch (e: Exception) {
-                mutableListOf()
-            }
-            currentList.removeAll { it.ip == ip }
-            preferences[DEVICES_KEY] = jsonConfig.encodeToString(currentList)
-            if (preferences[SELECTED_IP_KEY] == ip) {
-                val nextIp = currentList.firstOrNull()?.ip
-                if (nextIp != null) {
-                    preferences[SELECTED_IP_KEY] = nextIp
-                } else {
-                    preferences.remove(SELECTED_IP_KEY)
+        try {
+            context.dataStore.edit { preferences ->
+                val json = preferences[DEVICES_KEY] ?: "[]"
+                val currentList = try {
+                    jsonConfig.decodeFromString<List<Device>>(json).toMutableList()
+                } catch (e: Exception) {
+                    mutableListOf()
+                }
+                currentList.removeAll { it.ip == ip }
+                preferences[DEVICES_KEY] = jsonConfig.encodeToString(currentList)
+                if (preferences[SELECTED_IP_KEY] == ip) {
+                    val nextIp = currentList.firstOrNull()?.ip
+                    if (nextIp != null) {
+                        preferences[SELECTED_IP_KEY] = nextIp
+                    } else {
+                        preferences.remove(SELECTED_IP_KEY)
+                    }
                 }
             }
+        } catch (e: Exception) {
+            Logger.log("DeviceRepository: Ошибка при removeDevice: ${e.message}")
         }
     }
 
     suspend fun setSelectedDevice(ip: String) {
-        context.dataStore.edit { preferences ->
-            preferences[SELECTED_IP_KEY] = ip
+        try {
+            context.dataStore.edit { preferences ->
+                preferences[SELECTED_IP_KEY] = ip
+            }
+        } catch (e: Exception) {
+            Logger.log("DeviceRepository: Ошибка при setSelectedDevice: ${e.message}")
         }
     }
 
     suspend fun addCustomShortcut(shortcut: CustomShortcutData) {
-        context.dataStore.edit { preferences ->
-            val json = preferences[SHORTCUTS_KEY] ?: "[]"
-            val currentList = try {
-                Json.decodeFromString<List<CustomShortcutData>>(json).toMutableList()
-            } catch (e: Exception) {
-                mutableListOf()
+        try {
+            context.dataStore.edit { preferences ->
+                val json = preferences[SHORTCUTS_KEY] ?: "[]"
+                val currentList = try {
+                    jsonConfig.decodeFromString<List<CustomShortcutData>>(json).toMutableList()
+                } catch (e: Exception) {
+                    mutableListOf()
+                }
+                currentList.removeAll { it.title.equals(shortcut.title, ignoreCase = true) }
+                currentList.add(shortcut)
+                preferences[SHORTCUTS_KEY] = jsonConfig.encodeToString(currentList)
             }
-            currentList.removeAll { it.title.equals(shortcut.title, ignoreCase = true) }
-            currentList.add(shortcut)
-            preferences[SHORTCUTS_KEY] = Json.encodeToString(currentList)
+        } catch (e: Exception) {
+            Logger.log("DeviceRepository: Ошибка при addCustomShortcut: ${e.message}")
         }
     }
 
     suspend fun removeCustomShortcut(title: String) {
-        context.dataStore.edit { preferences ->
-            val json = preferences[SHORTCUTS_KEY] ?: "[]"
-            val currentList = try {
-                Json.decodeFromString<List<CustomShortcutData>>(json).toMutableList()
-            } catch (e: Exception) {
-                mutableListOf()
+        try {
+            context.dataStore.edit { preferences ->
+                val json = preferences[SHORTCUTS_KEY] ?: "[]"
+                val currentList = try {
+                    jsonConfig.decodeFromString<List<CustomShortcutData>>(json).toMutableList()
+                } catch (e: Exception) {
+                    mutableListOf()
+                }
+                currentList.removeAll { it.title == title }
+                preferences[SHORTCUTS_KEY] = jsonConfig.encodeToString(currentList)
             }
-            currentList.removeAll { it.title == title }
-            preferences[SHORTCUTS_KEY] = Json.encodeToString(currentList)
+        } catch (e: Exception) {
+            Logger.log("DeviceRepository: Ошибка при removeCustomShortcut: ${e.message}")
         }
     }
 }

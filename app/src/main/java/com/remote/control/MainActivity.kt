@@ -59,6 +59,23 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         homeViewModelRef?.ensureConnected()
+        checkPendingInstallAfterPermission()
+    }
+
+    private fun checkPendingInstallAfterPermission() {
+        try {
+            val updateRepo = UpdateRepositoryImpl(applicationContext)
+            if (UpdateRepositoryImpl.isWaitingForInstallPermission && updateRepo.canInstall()) {
+                val apk = updateRepo.getDownloadedApkFile()
+                if (apk != null) {
+                    Logger.log("MainActivity.onResume: получено разрешение REQUEST_INSTALL_PACKAGES, автозапуск установки ${apk.name}")
+                    UpdateRepositoryImpl.isWaitingForInstallPermission = false
+                    updateRepo.installUpdate(this, apk)
+                }
+            }
+        } catch (e: Throwable) {
+            Logger.log("Ошибка автоустановки в onResume: ${e.message}")
+        }
     }
 
     private val permissionLauncher = registerForActivityResult(
@@ -187,6 +204,23 @@ fun AppRoot() {
     val isDevBypass by com.remote.control.ads.AdManager.isDeveloperBypassEnabled.collectAsState()
     val isPremium = subscriptionTier.contains("Premium", ignoreCase = true) || isDevBypass
 
+    val updateRepository = remember { UpdateRepositoryImpl(context) }
+    val downloadProgress by updateRepository.downloadProgress.collectAsState()
+    var availableUpdateVersion by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var showUpdateDialog by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+
+    val isUpdating = downloadProgress.isDownloading || showUpdateDialog
+    com.remote.control.ads.AdManager.isUpdating = isUpdating
+
+    LaunchedEffect(Unit) {
+        val newVer = updateRepository.checkForNewVersion()
+        if (newVer != null) {
+            availableUpdateVersion = newVer
+            showUpdateDialog = true
+        }
+    }
+
     // Стартовая реклама при входе в приложение (для пользователей Free) - строго один раз за запуск приложения
     LaunchedEffect(Unit) {
         if (!isPremium && !com.remote.control.ads.AdManager.hasShownAppLaunchAd && !com.remote.control.ads.AdManager.isUpdating) {
@@ -211,20 +245,43 @@ fun AppRoot() {
             Surface(
                 color = appColors.background
             ) {
-                AppNavigation(homeViewModel = homeViewModel)
+                AppNavigation(
+                    homeViewModel = homeViewModel,
+                    updateRepository = updateRepository,
+                    availableUpdateVersion = availableUpdateVersion,
+                    onOpenUpdateDialog = { showUpdateDialog = true }
+                )
+
+                com.remote.control.ui.components.AppUpdateDialog(
+                    showDialog = showUpdateDialog,
+                    availableVersion = availableUpdateVersion,
+                    downloadProgress = downloadProgress,
+                    updateRepository = updateRepository,
+                    coroutineScope = coroutineScope,
+                    context = context,
+                    onDismiss = { showUpdateDialog = false }
+                )
             }
         }
     }
 }
 
 @Composable
-fun AppNavigation(homeViewModel: HomeViewModel) {
+fun AppNavigation(
+    homeViewModel: HomeViewModel,
+    updateRepository: com.remote.control.data.update.UpdateRepository,
+    availableUpdateVersion: String?,
+    onOpenUpdateDialog: () -> Unit
+) {
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = "pairing") {
         composable("pairing") {
             PairingScreen(
                 homeViewModel = homeViewModel,
+                availableUpdateVersion = availableUpdateVersion,
+                updateRepository = updateRepository,
+                onOpenUpdateDialog = onOpenUpdateDialog,
                 onNavigateToHome = {
                     navController.navigate("home") {
                         popUpTo("pairing") { inclusive = false }
@@ -238,6 +295,9 @@ fun AppNavigation(homeViewModel: HomeViewModel) {
         composable("home") {
             HomeScreen(
                 homeViewModel = homeViewModel,
+                availableUpdateVersion = availableUpdateVersion,
+                updateRepository = updateRepository,
+                onOpenUpdateDialog = onOpenUpdateDialog,
                 onNavigateToPairing = {
                     navController.navigate("pairing")
                 },

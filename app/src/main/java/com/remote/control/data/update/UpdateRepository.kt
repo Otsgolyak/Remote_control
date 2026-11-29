@@ -34,6 +34,7 @@ data class DownloadProgress(
 
 interface UpdateRepository {
     val downloadProgress: StateFlow<DownloadProgress>
+    var isWaitingForInstallPermission: Boolean
     fun canInstall(): Boolean
     fun requestInstallPermission(ctx: Context)
     suspend fun getLatestReleaseVersion(): String?
@@ -43,6 +44,7 @@ interface UpdateRepository {
     suspend fun checkForUpdates(): Boolean
     fun cleanupOldApks(context: Context)
     fun isNewerVersion(remoteTag: String, localVersion: String): Boolean
+    fun getDownloadedApkFile(): File?
 }
 
 class UpdateRepositoryImpl(
@@ -55,6 +57,21 @@ class UpdateRepositoryImpl(
         .followSslRedirects(true)
         .build()
 ) : UpdateRepository {
+
+    companion object {
+        @Volatile
+        var isWaitingForInstallPermission: Boolean = false
+    }
+
+    override var isWaitingForInstallPermission: Boolean
+        get() = Companion.isWaitingForInstallPermission
+        set(value) { Companion.isWaitingForInstallPermission = value }
+
+    override fun getDownloadedApkFile(): File? {
+        val targetDir = context.externalCacheDir ?: context.cacheDir
+        val apkFile = File(targetDir, "app-update.apk")
+        return if (apkFile.exists() && apkFile.length() > 100_000) apkFile else null
+    }
 
     private val _downloadProgress = MutableStateFlow(DownloadProgress())
     override val downloadProgress: StateFlow<DownloadProgress> = _downloadProgress.asStateFlow()
@@ -214,10 +231,12 @@ class UpdateRepositoryImpl(
     override fun installUpdate(context: Context, apkFile: File) {
         try {
             if (!canInstall()) {
-                Logger.log("installUpdate: нет разрешения на установку, запрос у пользователя")
+                Logger.log("installUpdate: нет разрешения на установку, ожидаем выдачи и запрашиваем у пользователя")
+                isWaitingForInstallPermission = true
                 requestInstallPermission(context)
                 return
             }
+            isWaitingForInstallPermission = false
 
             val uri = FileProvider.getUriForFile(
                 context,

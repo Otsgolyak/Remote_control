@@ -29,6 +29,9 @@ import com.remote.control.utils.Logger
 @Composable
 fun PairingScreen(
     homeViewModel: HomeViewModel,
+    availableUpdateVersion: String? = null,
+    updateRepository: com.remote.control.data.update.UpdateRepository? = null,
+    onOpenUpdateDialog: () -> Unit = {},
     onNavigateToHome: () -> Unit,
     onNavigateToSettings: () -> Unit
 ) {
@@ -59,6 +62,39 @@ fun PairingScreen(
                     )
                 },
                 actions = {
+                    val scope = rememberCoroutineScope()
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    IconButton(
+                        onClick = {
+                            if (availableUpdateVersion != null) {
+                                onOpenUpdateDialog()
+                            } else if (updateRepository != null) {
+                                scope.launch {
+                                    android.widget.Toast.makeText(context, strings.checkingGithubUpdate, android.widget.Toast.LENGTH_SHORT).show()
+                                    val newVer = updateRepository.checkForNewVersion()
+                                    if (newVer != null) {
+                                        onOpenUpdateDialog()
+                                    } else {
+                                        android.widget.Toast.makeText(context, strings.latestVersionOrError, android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        BadgedBox(
+                            badge = {
+                                if (availableUpdateVersion != null) {
+                                    Badge(containerColor = colors.primary)
+                                }
+                            }
+                        ) {
+                            Icon(
+                                Icons.Default.CloudDownload,
+                                contentDescription = strings.checkUpdateGithubBtn,
+                                tint = if (availableUpdateVersion != null) colors.primary else colors.textPrimary
+                            )
+                        }
+                    }
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(Icons.Default.Settings, contentDescription = strings.settings, tint = colors.textPrimary)
                     }

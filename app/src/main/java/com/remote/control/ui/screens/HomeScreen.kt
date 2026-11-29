@@ -58,6 +58,9 @@ import remote.RemoteKeyCode
 @Composable
 fun HomeScreen(
     homeViewModel: HomeViewModel,
+    availableUpdateVersion: String? = null,
+    updateRepository: UpdateRepository? = null,
+    onOpenUpdateDialog: () -> Unit = {},
     onNavigateToPairing: () -> Unit,
     onNavigateToSettings: () -> Unit
 ) {
@@ -82,29 +85,13 @@ fun HomeScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val updateRepository = remember { UpdateRepositoryImpl(context) }
-    val downloadProgress by updateRepository.downloadProgress.collectAsState()
-    var availableUpdateVersion by remember { mutableStateOf<String?>(null) }
-    var showUpdateDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        scope.launch {
-            val newVer = updateRepository.checkForNewVersion()
-            if (newVer != null) {
-                availableUpdateVersion = newVer
-                showUpdateDialog = true
-            }
-        }
-    }
-
     val isDevBypass by com.remote.control.ads.AdManager.isDeveloperBypassEnabled.collectAsState()
     val isPremium = subscriptionTier.contains("Premium", ignoreCase = true) || isDevBypass
     val airMouseSeconds by homeViewModel.airMouseSecondsRemaining.collectAsState()
     val showAdDialog by homeViewModel.showAirMouseAdDialog.collectAsState()
     var showPaywallDialog by remember { mutableStateOf(false) }
 
-    val isUpdating = downloadProgress.isDownloading || showUpdateDialog
-    com.remote.control.ads.AdManager.isUpdating = isUpdating
+    val isUpdating = com.remote.control.ads.AdManager.isUpdating
 
     // Реклама после окончания 5 минут работы тачпада/аэромыши
     var hasShownExpiredAdForCurrentSession by remember { mutableStateOf(false) }
@@ -355,6 +342,37 @@ fun HomeScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = {
+                            if (availableUpdateVersion != null) {
+                                onOpenUpdateDialog()
+                            } else if (updateRepository != null) {
+                                scope.launch {
+                                    Toast.makeText(context, strings.checkingGithubUpdate, Toast.LENGTH_SHORT).show()
+                                    val newVer = updateRepository.checkForNewVersion()
+                                    if (newVer != null) {
+                                        onOpenUpdateDialog()
+                                    } else {
+                                        Toast.makeText(context, strings.latestVersionOrError, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        BadgedBox(
+                            badge = {
+                                if (availableUpdateVersion != null) {
+                                    Badge(containerColor = colors.primary)
+                                }
+                            }
+                        ) {
+                            Icon(
+                                Icons.Default.CloudDownload,
+                                contentDescription = strings.checkUpdateGithubBtn,
+                                tint = if (availableUpdateVersion != null) colors.primary else colors.textPrimary
+                            )
+                        }
+                    }
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(Icons.Default.Settings, contentDescription = strings.settings, tint = colors.textPrimary)
                     }
@@ -1237,106 +1255,7 @@ fun HomeScreen(
         )
     }
 
-    // New Version Available Dialog
-    if (showUpdateDialog && availableUpdateVersion != null) {
-        AlertDialog(
-            onDismissRequest = {
-                if (!downloadProgress.isDownloading) {
-                    showUpdateDialog = false
-                }
-            },
-            containerColor = colors.cardBackground,
-            shape = RoundedCornerShape(16.dp),
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        Icons.Default.CloudDownload,
-                        contentDescription = null,
-                        tint = colors.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Text(
-                        strings.updateAvailableTitle,
-                        color = colors.textPrimary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
-                    )
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = strings.updateAvailableDesc.format(availableUpdateVersion, BuildConfig.VERSION_NAME),
-                        color = colors.textSecondary,
-                        fontSize = 14.sp
-                    )
-                    if (downloadProgress.isDownloading) {
-                        LinearProgressIndicator(
-                            progress = downloadProgress.percent / 100f,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp),
-                            color = colors.primary,
-                            trackColor = colors.divider
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "${downloadProgress.percent}%",
-                                color = colors.primary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${downloadProgress.downloadedMb} / ${downloadProgress.totalMb} ${strings.mbUnit}",
-                                color = colors.textSecondary,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (downloadProgress.isDownloading) return@Button
-                        if (updateRepository.canInstall()) {
-                            scope.launch {
-                                val ok = updateRepository.checkForUpdates()
-                                if (!ok) {
-                                    Toast.makeText(context, strings.updateDownloadError, Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        } else {
-                            Toast.makeText(context, strings.allowUnknownSources, Toast.LENGTH_LONG).show()
-                            updateRepository.requestInstallPermission(context)
-                        }
-                    },
-                    enabled = !downloadProgress.isDownloading,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        if (downloadProgress.isDownloading) strings.updatingBtn else strings.updateNowBtn,
-                        color = if (colors.isDark) Color.Black else Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                if (!downloadProgress.isDownloading) {
-                    TextButton(onClick = { showUpdateDialog = false }) {
-                        Text(strings.updateLaterBtn, color = colors.textSecondary)
-                    }
-                }
-            }
-        )
-    }
+
 
     // Add Custom App Shortcut Dialog (выбор из списка установленных/доступных приложений)
     if (showAddShortcutDialog) {
