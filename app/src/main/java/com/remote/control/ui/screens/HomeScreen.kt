@@ -106,14 +106,6 @@ fun HomeScreen(
     val isUpdating = downloadProgress.isDownloading || showUpdateDialog
     com.remote.control.ads.AdManager.isUpdating = isUpdating
 
-    // Реклама при запуске приложения (для пользователей Free) - строго 1 раз за сеанс, скипается при обновлении
-    LaunchedEffect(isPremium, isUpdating) {
-        if (!isPremium && !com.remote.control.ads.AdManager.hasShownAppLaunchAd && !isUpdating) {
-            com.remote.control.ads.AdManager.hasShownAppLaunchAd = true
-            // Не вызываем showAppLaunchAd автоматически, чтобы избежать блокировки экрана / серого окна AdActivity
-        }
-    }
-
     // Реклама после окончания 5 минут работы тачпада/аэромыши
     var hasShownExpiredAdForCurrentSession by remember { mutableStateOf(false) }
     LaunchedEffect(showAdDialog, isPremium, isUpdating) {
@@ -127,11 +119,15 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(selectedTab, isPremium) {
+    LaunchedEffect(selectedTab, isPremium, airMouseSeconds) {
         if (selectedTab == 1) {
             homeViewModel.onAirMouseTabOpened()
             if (!isPremium) {
-                homeViewModel.startAirMouseTimer()
+                if (airMouseSeconds > 0) {
+                    homeViewModel.startAirMouseTimer()
+                } else {
+                    homeViewModel.stopAirMouseTimer()
+                }
             }
         } else {
             homeViewModel.stopAirMouseTimer()
@@ -454,9 +450,11 @@ fun HomeScreen(
                                 (context as? Activity)?.let { act ->
                                     com.remote.control.ads.AdManager.showAirMouseRewardedAd(act) {
                                         homeViewModel.addAirMouseMinutes(5)
+                                        selectedTab = 1
                                     }
                                 } ?: run {
                                     homeViewModel.addAirMouseMinutes(5)
+                                    selectedTab = 1
                                 }
                             } else if (!isPremium && isKeyboard) {
                                 Toast.makeText(
@@ -499,27 +497,49 @@ fun HomeScreen(
                                     }
                                 }
                                 if (isAirMouse && !isPremium) {
-                                    val minutes = airMouseSeconds / 60
-                                    val secs = airMouseSeconds % 60
-                                    val timeStr = "%02d:%02d".format(minutes, secs)
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = if (airMouseSeconds > 60) colors.primary.copy(alpha = 0.15f) else colors.error.copy(alpha = 0.15f),
-                                        border = BorderStroke(0.5.dp, if (airMouseSeconds > 60) colors.primary else colors.error),
-                                        modifier = Modifier
-                                            .padding(top = 2.dp)
-                                            .widthIn(min = 38.dp)
-                                    ) {
-                                        Text(
-                                            text = timeStr,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (airMouseSeconds > 60) colors.primary else colors.error,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            textAlign = TextAlign.Center
-                                        )
+                                    if (airMouseSeconds > 0) {
+                                        val minutes = airMouseSeconds / 60
+                                        val secs = airMouseSeconds % 60
+                                        val timeStr = "%02d:%02d".format(minutes, secs)
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = if (airMouseSeconds > 60) colors.primary.copy(alpha = 0.15f) else colors.error.copy(alpha = 0.15f),
+                                            border = BorderStroke(0.5.dp, if (airMouseSeconds > 60) colors.primary else colors.error),
+                                            modifier = Modifier
+                                                .padding(top = 2.dp)
+                                                .widthIn(min = 38.dp)
+                                        ) {
+                                            Text(
+                                                text = timeStr,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (airMouseSeconds > 60) colors.primary else colors.error,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    } else {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = colors.warning.copy(alpha = 0.15f),
+                                            border = BorderStroke(0.5.dp, colors.warning),
+                                            modifier = Modifier
+                                                .padding(top = 2.dp)
+                                                .widthIn(min = 38.dp)
+                                        ) {
+                                            Text(
+                                                text = "+5 мин",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.warning,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -733,92 +753,153 @@ fun HomeScreen(
                             }
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(155.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .border(1.5.dp, neonGradient, RoundedCornerShape(18.dp))
-                                .background(colors.touchpadBackground)
-                                .pointerInput(Unit) {
-                                    detectTapGestures(
-                                        onTap = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            homeViewModel.onMouseClick(left = true)
-                                        },
-                                        onDoubleTap = {
-                                            homeViewModel.resetCursorCenter()
-                                        }
-                                    )
-                                }
-                                .pointerInput(Unit) {
-                                    detectDragGestures(
-                                        onDragStart = { offset ->
-                                            isTouchingTouchpad = true
-                                            touchpadTouchPos = offset
-                                        },
-                                        onDragEnd = {
-                                            isTouchingTouchpad = false
-                                        },
-                                        onDragCancel = {
-                                            isTouchingTouchpad = false
-                                        },
-                                        onDrag = { change, dragAmount ->
-                                            change.consume()
-                                            touchpadTouchPos = change.position
-                                            homeViewModel.updateCursor(dragAmount.x, dragAmount.y)
-                                        }
-                                    )
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                        if (!isPremium && airMouseSeconds <= 0) {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                                border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.6f)),
+                                shape = RoundedCornerShape(18.dp),
                                 modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 4.dp, start = 8.dp, end = 8.dp)
+                                    .fillMaxWidth()
+                                    .height(155.dp)
                             ) {
-                                Text(
-                                    strings.touchpadHint,
-                                    color = colors.textSecondary.copy(alpha = 0.7f),
-                                    fontSize = 9.5.sp,
-                                    maxLines = 1
-                                )
-                                if (state.btMouseStatus.isNotBlank()) {
-                                    Text(
-                                        state.btMouseStatus,
-                                        color = colors.primary,
-                                        fontSize = 9.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = colors.warning,
+                                        modifier = Modifier.size(28.dp)
                                     )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        strings.airMouseExpiredTitle,
+                                        color = colors.textPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        strings.airMouseExpiredMessage,
+                                        color = colors.textSecondary,
+                                        fontSize = 11.sp,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Button(
+                                        onClick = {
+                                            (context as? Activity)?.let { act ->
+                                                com.remote.control.ads.AdManager.showAirMouseRewardedAd(act) {
+                                                    homeViewModel.addAirMouseMinutes(5)
+                                                }
+                                            } ?: run {
+                                                homeViewModel.addAirMouseMinutes(5)
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(strings.watchAdBtn, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
                                 }
                             }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(155.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .border(1.5.dp, neonGradient, RoundedCornerShape(18.dp))
+                                    .background(colors.touchpadBackground)
+                                    .pointerInput(Unit) {
+                                        detectTapGestures(
+                                            onTap = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                homeViewModel.onMouseClick(left = true)
+                                            },
+                                            onDoubleTap = {
+                                                homeViewModel.resetCursorCenter()
+                                            }
+                                        )
+                                    }
+                                    .pointerInput(Unit) {
+                                        detectDragGestures(
+                                            onDragStart = { offset ->
+                                                isTouchingTouchpad = true
+                                                touchpadTouchPos = offset
+                                            },
+                                            onDragEnd = {
+                                                isTouchingTouchpad = false
+                                            },
+                                            onDragCancel = {
+                                                isTouchingTouchpad = false
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                touchpadTouchPos = change.position
+                                                homeViewModel.updateCursor(dragAmount.x, dragAmount.y)
+                                            }
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = 4.dp, start = 8.dp, end = 8.dp)
+                                ) {
+                                    Text(
+                                        strings.touchpadHint,
+                                        color = colors.textSecondary.copy(alpha = 0.7f),
+                                        fontSize = 9.5.sp,
+                                        maxLines = 1
+                                    )
+                                    if (state.btMouseStatus.isNotBlank()) {
+                                        Text(
+                                            state.btMouseStatus,
+                                            color = colors.primary,
+                                            fontSize = 9.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
 
-                            // Visual Cursor: follows touch directly during drag, rests in center when idle
-                            if (isTouchingTouchpad) {
-                                Box(
-                                    modifier = Modifier
-                                        .offset {
-                                            androidx.compose.ui.unit.IntOffset(
-                                                (touchpadTouchPos.x - 9.dp.toPx()).toInt(),
-                                                (touchpadTouchPos.y - 9.dp.toPx()).toInt()
-                                            )
-                                        }
-                                        .size(18.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.touchpadCursor)
-                                        .border(2.dp, colors.surface, CircleShape)
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .size(14.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.touchpadCursor.copy(alpha = 0.6f))
-                                        .border(1.5.dp, colors.surface.copy(alpha = 0.6f), CircleShape)
-                                )
+                                // Visual Cursor: follows touch directly during drag, rests in center when idle
+                                if (isTouchingTouchpad) {
+                                    Box(
+                                        modifier = Modifier
+                                            .offset {
+                                                androidx.compose.ui.unit.IntOffset(
+                                                    (touchpadTouchPos.x - 9.dp.toPx()).toInt(),
+                                                    (touchpadTouchPos.y - 9.dp.toPx()).toInt()
+                                                )
+                                            }
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.touchpadCursor)
+                                            .border(2.dp, colors.surface, CircleShape)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.Center)
+                                            .size(14.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.touchpadCursor.copy(alpha = 0.6f))
+                                            .border(1.5.dp, colors.surface.copy(alpha = 0.6f), CircleShape)
+                                    )
+                                }
                             }
                         }
 
@@ -1599,7 +1680,10 @@ fun HomeScreen(
 
     if (showAdDialog && !isPremium) {
         AlertDialog(
-            onDismissRequest = { homeViewModel.dismissAirMouseAdDialog() },
+            onDismissRequest = {
+                homeViewModel.dismissAirMouseAdDialog()
+                selectedTab = 0
+            },
             containerColor = colors.cardBackground,
             title = {
                 Text(strings.airMouseExpiredTitle, color = colors.textPrimary, fontWeight = FontWeight.Bold)
@@ -1619,9 +1703,11 @@ fun HomeScreen(
                         (context as? Activity)?.let { act ->
                             com.remote.control.ads.AdManager.showAirMouseRewardedAd(act) {
                                 homeViewModel.addAirMouseMinutes(5)
+                                selectedTab = 1
                             }
                         } ?: run {
                             homeViewModel.addAirMouseMinutes(5)
+                            selectedTab = 1
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
@@ -1636,12 +1722,14 @@ fun HomeScreen(
                 ) {
                     TextButton(onClick = {
                         homeViewModel.dismissAirMouseAdDialog()
+                        selectedTab = 0
                         showPaywallDialog = true
                     }) {
                         Text(strings.upgradeToPremiumBtn, color = colors.primary, fontWeight = FontWeight.Bold)
                     }
                     TextButton(onClick = {
                         homeViewModel.dismissAirMouseAdDialog()
+                        selectedTab = 0
                         onNavigateToSettings()
                     }) {
                         Text(strings.promoCodeTitle, color = colors.textSecondary)

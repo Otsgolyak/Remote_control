@@ -882,8 +882,8 @@ class HomeViewModel(
     }
 
     // Таймер аэромыши (в секундах)
-    // По умолчанию 300 секунд (5 минут) при старте для первого ознакомления
-    private val _airMouseSecondsRemaining = MutableStateFlow(300)
+    // Начинаем с 0 секунд: доступ к тачпаду/аэромыши предоставляется только после просмотра рекламы (+5 минут)
+    private val _airMouseSecondsRemaining = MutableStateFlow(0)
     val airMouseSecondsRemaining: StateFlow<Int> = _airMouseSecondsRemaining.asStateFlow()
 
     private val _showAirMouseAdDialog = MutableStateFlow(false)
@@ -902,6 +902,10 @@ class HomeViewModel(
                 }
                 if (_airMouseSecondsRemaining.value > 0) {
                     _airMouseSecondsRemaining.value -= 1
+                    if (_airMouseSecondsRemaining.value <= 0) {
+                        _showAirMouseAdDialog.value = true
+                        break
+                    }
                 } else {
                     _showAirMouseAdDialog.value = true
                     break

@@ -1,6 +1,7 @@
 package com.remote.control
 
 import android.Manifest
+import android.app.Activity
 import android.os.Build
 import android.os.Bundle
 import java.io.File
@@ -13,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import com.remote.control.ui.theme.AppDarkColorScheme
 import com.remote.control.ui.theme.AppLightColorScheme
 import com.remote.control.ui.theme.DarkAppColors
@@ -180,6 +182,20 @@ fun AppRoot() {
     (context as? MainActivity)?.setHomeViewModel(homeViewModel)
     val isDarkTheme by homeViewModel.isDarkTheme.collectAsState()
     val appLanguageCode by homeViewModel.appLanguage.collectAsState()
+
+    val subscriptionTier by homeViewModel.subscriptionTier.collectAsState()
+    val isDevBypass by com.remote.control.ads.AdManager.isDeveloperBypassEnabled.collectAsState()
+    val isPremium = subscriptionTier.contains("Premium", ignoreCase = true) || isDevBypass
+
+    // Стартовая реклама при входе в приложение (для пользователей Free) - строго один раз за запуск приложения
+    LaunchedEffect(Unit) {
+        if (!isPremium && !com.remote.control.ads.AdManager.hasShownAppLaunchAd && !com.remote.control.ads.AdManager.isUpdating) {
+            com.remote.control.ads.AdManager.hasShownAppLaunchAd = true
+            (context as? Activity)?.let { act ->
+                com.remote.control.ads.AdManager.showAppLaunchAd(act)
+            }
+        }
+    }
 
     val colorScheme = if (isDarkTheme) AppDarkColorScheme else AppLightColorScheme
     val appColors = if (isDarkTheme) DarkAppColors else LightAppColors

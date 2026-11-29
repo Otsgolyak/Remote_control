@@ -73,6 +73,11 @@ object AdManager {
                             onAdClosed()
                             return
                         }
+                        if (activity.isFinishing || activity.isDestroyed) {
+                            Logger.log("AdManager: Activity уже уничтожена -> отмена показа Interstitial")
+                            onAdClosed()
+                            return
+                        }
                         Logger.log("AdManager: Реклама при запуске (Interstitial) успешно загружена, открываем")
                         interstitialAd.fullScreenContentCallback = object : com.google.android.gms.ads.FullScreenContentCallback() {
                             override fun onAdDismissedFullScreenContent() {
