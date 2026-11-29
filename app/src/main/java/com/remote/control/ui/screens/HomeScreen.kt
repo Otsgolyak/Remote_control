@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -91,6 +92,7 @@ fun HomeScreen(
     val isPremium = subscriptionTier.contains("Premium", ignoreCase = true) || isDevBypass
     val airMouseSeconds by homeViewModel.airMouseSecondsRemaining.collectAsState()
     val showAdDialog by homeViewModel.showAirMouseAdDialog.collectAsState()
+    val isMuted by homeViewModel.isMuted.collectAsState()
     var showPaywallDialog by remember { mutableStateOf(false) }
 
     val isUpdating = com.remote.control.ads.AdManager.isUpdating
@@ -153,10 +155,14 @@ fun HomeScreen(
                 keyboardText = if (keyboardText.isBlank()) spokenText else "$keyboardText $spokenText"
                 Toast.makeText(context, strings.textAddedToInput, Toast.LENGTH_SHORT).show()
             } else {
-                // На вкладках пульта или мыши: отправляем сразу на ТВ
-                keyboardText = spokenText
-                homeViewModel.sendText(spokenText)
-                Toast.makeText(context, strings.textSentToTv.format(spokenText), Toast.LENGTH_SHORT).show()
+                // Проверяем, является ли это голосовой командой управления (запуск приложения, медиа-контроль, громкость и т.д.)
+                val handled = homeViewModel.handleVoiceCommand(spokenText, context)
+                if (!handled) {
+                    // Если не распознано как команда управления - отправляем как текст на ТВ
+                    keyboardText = spokenText
+                    homeViewModel.sendText(spokenText)
+                    Toast.makeText(context, strings.textSentToTv.format(spokenText), Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -755,7 +761,7 @@ fun HomeScreen(
                         if (!state.isLgMode && !state.isBtMouseConnected) {
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = colors.surface.copy(alpha = 0.85f)),
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -764,34 +770,46 @@ fun HomeScreen(
                                     }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
                                         Icons.Default.BluetoothSearching,
                                         contentDescription = null,
                                         tint = colors.primary,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    Text(
-                                        strings.mouseCursorTvHint,
-                                        fontSize = 10.sp,
-                                        color = colors.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            strings.mouseCursorTv,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.textPrimary,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            strings.mouseCursorTvHint,
+                                            fontSize = 10.sp,
+                                            color = colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                     Surface(
                                         color = colors.primary.copy(alpha = 0.2f),
-                                        shape = RoundedCornerShape(4.dp)
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.clickable {
+                                            homeViewModel.makeBluetoothDiscoverable(context)
+                                            Toast.makeText(context, strings.phoneDiscoverableToast, Toast.LENGTH_LONG).show()
+                                        }
                                     ) {
                                         Text(
                                             strings.connect,
                                             color = colors.primary,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
                                 }
@@ -858,6 +876,8 @@ fun HomeScreen(
                                 }
                             }
                         } else {
+                            var scrollAccumulator by remember { mutableStateOf(0f) }
+
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -901,7 +921,7 @@ fun HomeScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
                                         .align(Alignment.TopCenter)
-                                        .padding(top = 4.dp, start = 8.dp, end = 8.dp)
+                                        .padding(top = 4.dp, start = 8.dp, end = 44.dp)
                                 ) {
                                     Text(
                                         strings.touchpadHint,
@@ -944,6 +964,44 @@ fun HomeScreen(
                                             .background(colors.touchpadCursor.copy(alpha = 0.6f))
                                             .border(1.5.dp, colors.surface.copy(alpha = 0.6f), CircleShape)
                                     )
+                                }
+
+                                // Right-Edge Scroll Strip for Web Browsers & Lists
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .fillMaxHeight()
+                                        .width(38.dp)
+                                        .background(colors.surface.copy(alpha = 0.35f))
+                                        .pointerInput(Unit) {
+                                            detectVerticalDragGestures(
+                                                onDragStart = { scrollAccumulator = 0f },
+                                                onVerticalDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    scrollAccumulator += dragAmount
+                                                    if (scrollAccumulator <= -24f) {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        homeViewModel.onMouseScroll(1)
+                                                        scrollAccumulator = 0f
+                                                    } else if (scrollAccumulator >= 24f) {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        homeViewModel.onMouseScroll(-1)
+                                                        scrollAccumulator = 0f
+                                                    }
+                                                }
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxHeight().padding(vertical = 12.dp)
+                                    ) {
+                                        Text("▲", fontSize = 11.sp, color = colors.primary, fontWeight = FontWeight.Bold)
+                                        Text("↕", fontSize = 13.sp, color = colors.textSecondary.copy(alpha = 0.6f))
+                                        Text("▼", fontSize = 11.sp, color = colors.primary, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
@@ -1220,8 +1278,15 @@ fun HomeScreen(
                     ) {
                         Text("VOL -", color = colors.actionButtonText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
-                    IconButton(onClick = { pressKey(RemoteKeyCode.KEYCODE_VOLUME_MUTE) }) {
-                        Icon(Icons.Default.VolumeOff, contentDescription = strings.mute, tint = colors.textPrimary)
+                    IconButton(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        homeViewModel.toggleMute()
+                    }) {
+                        Icon(
+                            imageVector = if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                            contentDescription = strings.mute,
+                            tint = if (isMuted) colors.error else colors.textPrimary
+                        )
                     }
                     FilledTonalButton(
                         onClick = { pressKey(RemoteKeyCode.KEYCODE_VOLUME_UP) },

@@ -36,7 +36,13 @@ object TvAppCatalog {
         TvAppCandidate("KION", "ru.mts.kion", "https://kion.ru", "movie"),
         TvAppCandidate("START", "ru.start.androidbreak", "https://start.ru", "movie"),
         TvAppCandidate("Premier", "ru.premier", "https://premier.one", "movie"),
+        TvAppCandidate("Megogo", "net.megogo.tv", "https://megogo.net", "movie"),
+        TvAppCandidate("Sweet.tv", "tv.sweet.player", "https://sweet.tv", "movie"),
+        TvAppCandidate("Київстар ТБ", "ua.kyivstar.tv", "https://tv.kyivstar.ua", "tv"),
+        TvAppCandidate("Apple TV", "com.apple.atve.androidtv.appletv", "https://tv.apple.com", "movie"),
+        TvAppCandidate("Vodafone TV", "ua.vodafone.tv", "https://tv.vodafone.ua", "tv"),
         TvAppCandidate("HDRezka", "com.rezka.client", "https://rezka.ag", "movie"),
+        TvAppCandidate("Filmix", "filmix.app", "https://filmix.biz", "movie"),
         TvAppCandidate("LazyMedia Deluxe", "com.lazymedia.deluxe", "", "movie"),
         TvAppCandidate("SmartTube", "com.teamsmart.videomanager.tv", "", "youtube"),
         TvAppCandidate("TorrServe MatriX", "ru.yourok.torrserve", "", "settings"),
@@ -94,7 +100,10 @@ object TvAppCatalog {
                     TvAppCandidate("Иви", "11101200001", "11101200001", "movie", true),
                     TvAppCandidate("Okko", "111399000452", "111399000452", "movie", true),
                     TvAppCandidate("Wink", "3201806016390", "3201806016390", "video", true),
-                    TvAppCandidate("Media Station X", "3201906018677", "3201906018677", "tv", true)
+                    TvAppCandidate("Media Station X", "3201906018677", "3201906018677", "tv", true),
+                    TvAppCandidate("Megogo", "3201512006699", "3201512006699", "movie", true),
+                    TvAppCandidate("Sweet.tv", "3201807016578", "3201807016578", "movie", true),
+                    TvAppCandidate("Apple TV", "3201806016432", "3201806016432", "movie", true)
                 )
                 candidates.addAll(defaultSamsung)
             }

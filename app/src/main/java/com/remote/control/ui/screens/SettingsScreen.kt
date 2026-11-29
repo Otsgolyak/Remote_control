@@ -1173,22 +1173,9 @@ fun SettingsScreen(
                 }
 
                 Button(
-                    enabled = !isSendingBugReport,
                     onClick = {
-                        isSendingBugReport = true
-                        Toast.makeText(context, strings.sendingBugReport, Toast.LENGTH_SHORT).show()
-                        scope.launch {
-                            val result = BugReportSender.sendReport()
-                            isSendingBugReport = false
-                            when (result) {
-                                is BugReportResult.Success -> {
-                                    Toast.makeText(context, strings.reportSentSuccess.format(result.issueNumber), Toast.LENGTH_LONG).show()
-                                }
-                                is BugReportResult.Error -> {
-                                    Toast.makeText(context, "${strings.reportSendFailed}: ${result.message}", Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
+                        attachLogsToEmail = true
+                        showFeedbackDialog = true
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -1202,22 +1189,14 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (isSendingBugReport) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = colors.warning,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(
-                                Icons.Default.BugReport,
-                                contentDescription = null,
-                                tint = colors.warning,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        Icon(
+                            Icons.Default.BugReport,
+                            contentDescription = null,
+                            tint = colors.warning,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Text(
-                            if (isSendingBugReport) strings.sendingBtn else strings.bugReportBtn,
+                            strings.bugReportBtn,
                             color = colors.warning,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp

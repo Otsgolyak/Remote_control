@@ -106,6 +106,14 @@ class HomeViewModel(
     private val isConnecting = AtomicBoolean(false)
     private var lastReconnectAttemptTimeMs: Long = 0L
 
+    private val _isMuted = MutableStateFlow(false)
+    val isMuted: StateFlow<Boolean> = _isMuted.asStateFlow()
+
+    fun toggleMute() {
+        _isMuted.value = !_isMuted.value
+        sendKey(RemoteKeyCode.KEYCODE_VOLUME_MUTE)
+    }
+
     private var scanJob: Job? = null
 
     val pairedDevices: StateFlow<List<Device>> = repository.pairedDevices.stateIn(
@@ -786,6 +794,11 @@ class HomeViewModel(
     }
 
     fun sendKey(keyCode: RemoteKeyCode) {
+        if (keyCode == RemoteKeyCode.KEYCODE_VOLUME_MUTE) {
+            _isMuted.value = !_isMuted.value
+        } else if (keyCode == RemoteKeyCode.KEYCODE_VOLUME_UP || keyCode == RemoteKeyCode.KEYCODE_VOLUME_DOWN) {
+            _isMuted.value = false
+        }
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             val isLg = _uiState.value.isLgMode
@@ -1092,8 +1105,180 @@ class HomeViewModel(
         } else if (airMouseController.isBtConnected.value) {
             airMouseController.sendMouseDelta(0f, 0f, wheel = wheel)
         } else {
-            sendKey(if (wheel > 0) RemoteKeyCode.KEYCODE_DPAD_UP else RemoteKeyCode.KEYCODE_DPAD_DOWN)
+            // Для Android TV / Проектора / Wi-Fi:
+            // KEYCODE_PAGE_UP / KEYCODE_PAGE_DOWN нативно прокручивают страницы в браузерах и списках
+            val pageKey = if (wheel > 0) RemoteKeyCode.KEYCODE_PAGE_UP else RemoteKeyCode.KEYCODE_PAGE_DOWN
+            sendKey(pageKey)
+
+            val targetIp = _uiState.value.selectedDeviceIp
+            if (!targetIp.isNullOrBlank()) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        val keyPairFile = java.io.File(context.filesDir, "adbkey")
+                        val pubFile = java.io.File(context.filesDir, "adbkey.pub")
+                        if (keyPairFile.exists() && pubFile.exists()) {
+                            val kp = dadb.AdbKeyPair.read(keyPairFile, pubFile)
+                            dadb.Dadb.create(targetIp, 5555, kp).use { dadb ->
+                                dadb.shell("input roll 0 ${if (wheel > 0) -4 else 4}")
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
         }
+    }
+
+    /**
+     * Обработка голосовых команд: запуск приложений, управление медиа, громкостью и питанием.
+     * Возвращает true, если распознана управляющая команда.
+     * Возвращает false, если это произвольный текст для ввода на ТВ.
+     */
+    fun handleVoiceCommand(rawText: String, context: Context): Boolean {
+        val clean = rawText.trim().lowercase()
+        Logger.log("HomeViewModel.handleVoiceCommand: '$clean'")
+
+        // 1. Запуск популярных приложений
+        when {
+            clean.contains("ютуб") || clean.contains("youtube") || clean.contains("ютюб") -> {
+                launchShortcut(AppShortcut("YouTube", "https://www.youtube.com", "youtube"), context)
+                android.widget.Toast.makeText(context, "Команда: YouTube", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("нетфликс") || clean.contains("netflix") || clean.contains("нетфлікс") -> {
+                launchShortcut(AppShortcut("Netflix", "https://www.netflix.com/title", "movie"), context)
+                android.widget.Toast.makeText(context, "Команда: Netflix", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("мегого") || clean.contains("megogo") -> {
+                launchShortcut(AppShortcut("Megogo", "https://megogo.net", "movie"), context)
+                android.widget.Toast.makeText(context, "Команда: Megogo", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("свит") || clean.contains("світ") || clean.contains("sweet") -> {
+                launchShortcut(AppShortcut("Sweet.tv", "https://sweet.tv", "movie"), context)
+                android.widget.Toast.makeText(context, "Команда: Sweet.tv", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("киевстар") || clean.contains("київстар") || clean.contains("kyivstar") -> {
+                launchShortcut(AppShortcut("Київстар ТБ", "https://tv.kyivstar.ua", "tv"), context)
+                android.widget.Toast.makeText(context, "Команда: Київстар ТБ", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("резка") || clean.contains("rezka") -> {
+                launchShortcut(AppShortcut("HDRezka", "https://rezka.ag", "movie"), context)
+                android.widget.Toast.makeText(context, "Команда: HDRezka", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("фильмикс") || clean.contains("фільмікс") || clean.contains("filmix") -> {
+                launchShortcut(AppShortcut("Filmix", "https://filmix.biz", "movie"), context)
+                android.widget.Toast.makeText(context, "Команда: Filmix", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("эпл") || clean.contains("apple tv") || clean.contains("apple") -> {
+                launchShortcut(AppShortcut("Apple TV", "https://tv.apple.com", "movie"), context)
+                android.widget.Toast.makeText(context, "Команда: Apple TV", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("браузер") || clean.contains("хром") || clean.contains("chrome") || clean.contains("browser") || clean.contains("інтернет") || clean.contains("интернет") -> {
+                launchShortcut(AppShortcut("Браузер", "https://www.google.com", "web"), context)
+                android.widget.Toast.makeText(context, "Команда: Браузер", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("кинопоиск") || clean.contains("кінопошук") || clean.contains("kinopoisk") -> {
+                launchShortcut(AppShortcut("Кинопоиск", "https://hd.kinopoisk.ru", "movie"), context)
+                android.widget.Toast.makeText(context, "Команда: Кинопоиск", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("иви") || clean.contains("іві") || clean.contains("ivi") -> {
+                launchShortcut(AppShortcut("Иви", "https://www.ivi.ru", "movie"), context)
+                android.widget.Toast.makeText(context, "Команда: Иви", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("окко") || clean.contains("okko") -> {
+                launchShortcut(AppShortcut("Okko", "https://okko.tv", "movie"), context)
+                android.widget.Toast.makeText(context, "Команда: Okko", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("прайм") || clean.contains("prime") || clean.contains("амазон") -> {
+                launchShortcut(AppShortcut("Prime Video", "https://app.primevideo.com", "video"), context)
+                android.widget.Toast.makeText(context, "Команда: Prime Video", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("настройки") || clean.contains("налаштування") || clean.contains("settings") -> {
+                sendKey(RemoteKeyCode.KEYCODE_SETTINGS)
+                android.widget.Toast.makeText(context, "Команда: Настройки", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("приложения") || clean.contains("додатки") || clean.contains("apps") -> {
+                sendKey(RemoteKeyCode.KEYCODE_ALL_APPS)
+                android.widget.Toast.makeText(context, "Команда: Приложения", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+        }
+
+        // 2. Медиа и воспроизведение
+        when {
+            clean.contains("пауза") || clean.contains("стоп") || clean.contains("pause") ||
+            clean.contains("плей") || clean.contains("play") || clean.contains("играть") ||
+            clean.contains("грати") || clean.contains("пуск") || clean.contains("продолжить") -> {
+                sendKey(RemoteKeyCode.KEYCODE_MEDIA_PLAY_PAUSE)
+                android.widget.Toast.makeText(context, "Команда: Пауза / Воспроизведение", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("следующ") || clean.contains("наступн") || clean.contains("next") || clean.contains("вперед") -> {
+                sendKey(RemoteKeyCode.KEYCODE_MEDIA_NEXT)
+                android.widget.Toast.makeText(context, "Команда: Следующий", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("предыдущ") || clean.contains("попередн") || clean.contains("previous") -> {
+                sendKey(RemoteKeyCode.KEYCODE_MEDIA_PREVIOUS)
+                android.widget.Toast.makeText(context, "Команда: Предыдущий", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+        }
+
+        // 3. Громкость
+        when {
+            clean.contains("громче") || clean.contains("гучніше") || clean.contains("добавь звук") ||
+            clean.contains("додай звук") || clean.contains("добавить звук") || clean.contains("volume up") || clean.contains("louder") -> {
+                sendKey(RemoteKeyCode.KEYCODE_VOLUME_UP)
+                android.widget.Toast.makeText(context, "Команда: Громче", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("тише") || clean.contains("тихіше") || clean.contains("убавь звук") ||
+            clean.contains("зменш звук") || clean.contains("сделай тише") || clean.contains("volume down") || clean.contains("quieter") -> {
+                sendKey(RemoteKeyCode.KEYCODE_VOLUME_DOWN)
+                android.widget.Toast.makeText(context, "Команда: Тише", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("без звука") || clean.contains("выключи звук") || clean.contains("вимкни звук") ||
+            clean.contains("заглуши") || clean.contains("мут") || clean.contains("mute") -> {
+                toggleMute()
+                android.widget.Toast.makeText(context, "Команда: Без звука", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+        }
+
+        // 4. Навигация и питание
+        when {
+            clean == "домой" || clean == "додому" || clean == "главный экран" || clean == "головний екран" || clean == "home" -> {
+                sendKey(RemoteKeyCode.KEYCODE_HOME)
+                android.widget.Toast.makeText(context, "Команда: Домой", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean == "назад" || clean == "back" || clean == "повернись" -> {
+                sendKey(RemoteKeyCode.KEYCODE_BACK)
+                android.widget.Toast.makeText(context, "Команда: Назад", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+            clean.contains("выключи") || clean.contains("вимкни") || clean.contains("power off") || clean.contains("выключить") -> {
+                sendKey(RemoteKeyCode.KEYCODE_POWER)
+                android.widget.Toast.makeText(context, "Команда: Питание", android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
+        }
+
+        return false
     }
 
     fun loadAvailableTvApps(context: android.content.Context) {
