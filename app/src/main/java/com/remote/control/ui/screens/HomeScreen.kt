@@ -47,6 +47,7 @@ import com.remote.control.data.bluetooth.DiscoveredBluetoothDevice
 import com.remote.control.data.update.UpdateRepositoryImpl
 import com.remote.control.ui.AppShortcut
 import com.remote.control.ui.HomeViewModel
+import com.remote.control.ui.components.SubscriptionPaywallDialog
 import com.remote.control.ui.theme.AppTheme
 import com.remote.control.utils.Logger
 import kotlinx.coroutines.launch
@@ -96,9 +97,10 @@ fun HomeScreen(
     }
 
     val isDevBypass by com.remote.control.ads.AdManager.isDeveloperBypassEnabled.collectAsState()
-    val isPremium = subscriptionTier.equals("Premium", ignoreCase = true) || isDevBypass
+    val isPremium = subscriptionTier.contains("Premium", ignoreCase = true) || isDevBypass
     val airMouseSeconds by homeViewModel.airMouseSecondsRemaining.collectAsState()
     val showAdDialog by homeViewModel.showAirMouseAdDialog.collectAsState()
+    var showPaywallDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedTab, isPremium) {
         if (selectedTab == 1) {
@@ -296,18 +298,21 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.weight(1f))
 
                         // Центральный бейдж: Free / Premium
-                        val isPremium = subscriptionTier.equals("Premium", ignoreCase = true)
+                        val isBadgePremium = subscriptionTier.contains("Premium", ignoreCase = true)
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = if (isPremium) Color(0xFFFFB300).copy(alpha = 0.15f) else colors.cardBackground,
-                            border = BorderStroke(1.dp, if (isPremium) Color(0xFFFFB300) else colors.cardBorder)
+                            color = if (isBadgePremium) Color(0xFFFFB300).copy(alpha = 0.15f) else colors.cardBackground,
+                            border = BorderStroke(1.dp, if (isBadgePremium) Color(0xFFFFB300) else colors.cardBorder),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { showPaywallDialog = true }
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                if (isPremium) {
+                                if (isBadgePremium) {
                                     Icon(
                                         Icons.Default.Star,
                                         contentDescription = "Premium",
@@ -317,7 +322,7 @@ fun HomeScreen(
                                 }
                                 Text(
                                     text = subscriptionTier,
-                                    color = if (isPremium) Color(0xFFFFB300) else colors.textSecondary,
+                                    color = if (isBadgePremium) Color(0xFFFFB300) else colors.textSecondary,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp
                                 )
@@ -1564,12 +1569,32 @@ fun HomeScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    homeViewModel.dismissAirMouseAdDialog()
-                    onNavigateToSettings()
-                }) {
-                    Text("Ввести промокод", color = colors.primary)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = {
+                        homeViewModel.dismissAirMouseAdDialog()
+                        showPaywallDialog = true
+                    }) {
+                        Text("Купить Premium", color = colors.primary, fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = {
+                        homeViewModel.dismissAirMouseAdDialog()
+                        onNavigateToSettings()
+                    }) {
+                        Text("Промокод", color = colors.textSecondary)
+                    }
                 }
+            }
+        )
+    }
+
+    if (showPaywallDialog) {
+        SubscriptionPaywallDialog(
+            onDismiss = { showPaywallDialog = false },
+            onPlanActivated = { plan ->
+                homeViewModel.setSubscriptionPlan("Premium (${plan.title})")
             }
         )
     }

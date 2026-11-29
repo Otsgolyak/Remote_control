@@ -125,6 +125,12 @@ class HomeViewModel(
         initialValue = "Free"
     )
 
+    fun setSubscriptionPlan(tier: String) {
+        viewModelScope.launch {
+            repository.setSubscriptionTier(tier)
+        }
+    }
+
     fun applyPromoCode(code: String): String? {
         val trimmed = code.trim().lowercase()
         val newTier = when {

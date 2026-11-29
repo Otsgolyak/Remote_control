@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.remote.control.BuildConfig
 import com.remote.control.data.update.UpdateRepositoryImpl
 import com.remote.control.ui.HomeViewModel
+import com.remote.control.ui.components.SubscriptionPaywallDialog
 import com.remote.control.utils.Logger
 import kotlinx.coroutines.launch
 
@@ -53,6 +54,7 @@ fun SettingsScreen(
     val updateRepository = remember { UpdateRepositoryImpl(context) }
     val downloadProgress by updateRepository.downloadProgress.collectAsState()
     var promoCodeInput by remember { mutableStateOf("") }
+    var showPaywallDialog by remember { mutableStateOf(false) }
     var isSendingBugReport by remember { mutableStateOf(false) }
     var isSendingFeedback by remember { mutableStateOf(false) }
     var activeAdbTask by remember { mutableStateOf<String?>(null) }
@@ -171,7 +173,7 @@ fun SettingsScreen(
             }
 
             // Тарифный план и ввод промокода (Free / Premium)
-            val isPremium = subscriptionTier.equals("Premium", ignoreCase = true)
+            val isPremium = subscriptionTier.contains("Premium", ignoreCase = true)
             Card(
                 colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
                 shape = RoundedCornerShape(12.dp),
@@ -226,6 +228,29 @@ fun SettingsScreen(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
+                    }
+
+                    Button(
+                        onClick = { showPaywallDialog = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isPremium) colors.primary.copy(alpha = 0.15f) else colors.primary
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Default.WorkspacePremium,
+                            contentDescription = null,
+                            tint = if (isPremium) colors.primary else Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isPremium) "Сменить тариф (Тест Paywall)" else "Выбрать тариф (Месяц / Год / Навсегда)",
+                            color = if (isPremium) colors.primary else Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
                     }
 
                     Row(
@@ -1366,6 +1391,15 @@ fun SettingsScreen(
                 TextButton(onClick = { showFeedbackDialog = false }) {
                     Text("Отмена", color = colors.textSecondary)
                 }
+            }
+        )
+    }
+
+    if (showPaywallDialog) {
+        SubscriptionPaywallDialog(
+            onDismiss = { showPaywallDialog = false },
+            onPlanActivated = { plan ->
+                homeViewModel.setSubscriptionPlan("Premium (${plan.title})")
             }
         )
     }
