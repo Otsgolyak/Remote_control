@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.remote.control.BuildConfig
 import com.remote.control.data.bluetooth.DiscoveredBluetoothDevice
+import com.remote.control.data.update.UpdateRepository
 import com.remote.control.data.update.UpdateRepositoryImpl
 import com.remote.control.ui.AppShortcut
 import com.remote.control.ui.HomeViewModel

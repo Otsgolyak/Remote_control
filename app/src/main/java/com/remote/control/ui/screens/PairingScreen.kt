@@ -24,6 +24,7 @@ import com.remote.control.data.device.Device
 import com.remote.control.ui.HomeViewModel
 import com.remote.control.ui.theme.AppTheme
 import com.remote.control.utils.Logger
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

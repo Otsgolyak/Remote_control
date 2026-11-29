@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import com.remote.control.ui.theme.AppDarkColorScheme
@@ -122,18 +123,21 @@ class MainActivity : ComponentActivity() {
             defaultHandler?.uncaughtException(thread, throwable)
         }
 
-        // Асинхронная инициализация в фоне, чтобы главный поток UI не блокировался
+        // Асинхронная очистка старых APK в фоне
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 UpdateRepositoryImpl(applicationContext).cleanupOldApks(applicationContext)
             } catch (e: Throwable) {
                 Logger.log("Ошибка очистки APK: ${e.message}")
             }
-            try {
-                com.remote.control.ads.AdManager.init(applicationContext)
-            } catch (e: Throwable) {
-                Logger.log("Ошибка инициализации AdManager: ${e.message}")
-            }
+        }
+
+        // AdManager.init вызывается безопасно на главном потоке (требование Google Mobile Ads SDK),
+        // чтобы избежать взаимной блокировки (ANR) с системным WebView на MIUI/HyperOS
+        try {
+            com.remote.control.ads.AdManager.init(applicationContext)
+        } catch (e: Throwable) {
+            Logger.log("Ошибка инициализации AdManager: ${e.message}")
         }
 
         try {
@@ -222,7 +226,9 @@ fun AppRoot() {
     }
 
     // Стартовая реклама при входе в приложение (для пользователей Free) - строго один раз за запуск приложения
+    // Небольшая задержка гарантирует, что Compose успеет отрисовать первый кадр без черного экрана и ANR
     LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1200)
         if (!isPremium && !com.remote.control.ads.AdManager.hasShownAppLaunchAd && !com.remote.control.ads.AdManager.isUpdating) {
             com.remote.control.ads.AdManager.hasShownAppLaunchAd = true
             (context as? Activity)?.let { act ->
