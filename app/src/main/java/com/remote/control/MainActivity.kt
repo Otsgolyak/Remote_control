@@ -69,13 +69,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Очищаем старые отчеты об ошибках при старте
         try {
-            val crashFile = File(applicationContext.filesDir, "crash.txt")
-            if (crashFile.exists()) {
-                crashFile.delete()
-            }
+            Logger.init(applicationContext)
+            Logger.log("MainActivity.onCreate: запуск v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         } catch (_: Throwable) {}
+
+        // Если при прошлом запуске был сбой, отправляем отчет разработчику в фоне
+        val crashFile = File(applicationContext.filesDir, "crash.txt")
+        if (crashFile.exists() && crashFile.length() > 0) {
+            val oldCrash = try { crashFile.readText() } catch (_: Throwable) { null }
+            if (!oldCrash.isNullOrBlank()) {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    try {
+                        com.remote.control.data.report.BugReportSender.sendReport("Автоматический отчет о сбое:\n\n```\n$oldCrash\n```")
+                    } catch (_: Throwable) {}
+                    try { crashFile.delete() } catch (_: Throwable) {}
+                }
+            }
+        }
 
         // Логируем необработанные исключения и передаем стандартному обработчику
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -89,20 +100,18 @@ class MainActivity : ComponentActivity() {
             defaultHandler?.uncaughtException(thread, throwable)
         }
 
-        try {
-            Logger.init(applicationContext)
-        } catch (_: Throwable) {}
-
-        try {
-            com.remote.control.ads.AdManager.init(applicationContext)
-        } catch (e: Throwable) {
-            Logger.log("Ошибка инициализации AdManager: ${e.message}")
-        }
-
-        try {
-            UpdateRepositoryImpl(applicationContext).cleanupOldApks(applicationContext)
-        } catch (e: Throwable) {
-            Logger.log("Ошибка очистки APK: ${e.message}")
+        // Асинхронная инициализация в фоне, чтобы главный поток UI не блокировался
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                UpdateRepositoryImpl(applicationContext).cleanupOldApks(applicationContext)
+            } catch (e: Throwable) {
+                Logger.log("Ошибка очистки APK: ${e.message}")
+            }
+            try {
+                com.remote.control.ads.AdManager.init(applicationContext)
+            } catch (e: Throwable) {
+                Logger.log("Ошибка инициализации AdManager: ${e.message}")
+            }
         }
 
         try {

@@ -2,13 +2,17 @@ package com.remote.control.data.device
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.remote.control.utils.Logger
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.IOException
 
 private val Context.dataStore by preferencesDataStore(name = "devices")
 
@@ -41,37 +45,59 @@ class DeviceRepository(private val context: Context) {
     private val SUBSCRIPTION_TIER_KEY = stringPreferencesKey("subscription_tier")
     private val APP_LANGUAGE_KEY = stringPreferencesKey("app_language")
 
-    val appLanguage: Flow<String> = context.dataStore.data.map { preferences ->
+    private val preferencesFlow: Flow<androidx.datastore.preferences.core.Preferences> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                Logger.log("DeviceRepository: Ошибка чтения DataStore: ${exception.message}")
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+
+    val appLanguage: Flow<String> = preferencesFlow.map { preferences ->
         preferences[APP_LANGUAGE_KEY] ?: "system"
     }
 
     suspend fun setAppLanguage(language: String) {
-        context.dataStore.edit { preferences ->
-            preferences[APP_LANGUAGE_KEY] = language
+        try {
+            context.dataStore.edit { preferences ->
+                preferences[APP_LANGUAGE_KEY] = language
+            }
+        } catch (e: Exception) {
+            Logger.log("DeviceRepository: Ошибка записи appLanguage: ${e.message}")
         }
     }
 
-    val isDarkTheme: Flow<Boolean> = context.dataStore.data.map { preferences ->
+    val isDarkTheme: Flow<Boolean> = preferencesFlow.map { preferences ->
         preferences[DARK_THEME_KEY] ?: false // По умолчанию светлая тема (false)
     }
 
     suspend fun setDarkTheme(enabled: Boolean) {
-        context.dataStore.edit { preferences ->
-            preferences[DARK_THEME_KEY] = enabled
+        try {
+            context.dataStore.edit { preferences ->
+                preferences[DARK_THEME_KEY] = enabled
+            }
+        } catch (e: Exception) {
+            Logger.log("DeviceRepository: Ошибка записи isDarkTheme: ${e.message}")
         }
     }
 
-    val subscriptionTier: Flow<String> = context.dataStore.data.map { preferences ->
+    val subscriptionTier: Flow<String> = preferencesFlow.map { preferences ->
         preferences[SUBSCRIPTION_TIER_KEY] ?: "Free"
     }
 
     suspend fun setSubscriptionTier(tier: String) {
-        context.dataStore.edit { preferences ->
-            preferences[SUBSCRIPTION_TIER_KEY] = tier
+        try {
+            context.dataStore.edit { preferences ->
+                preferences[SUBSCRIPTION_TIER_KEY] = tier
+            }
+        } catch (e: Exception) {
+            Logger.log("DeviceRepository: Ошибка записи subscriptionTier: ${e.message}")
         }
     }
 
-    val pairedDevices: Flow<List<Device>> = context.dataStore.data.map { preferences ->
+    val pairedDevices: Flow<List<Device>> = preferencesFlow.map { preferences ->
         val json = preferences[DEVICES_KEY] ?: "[]"
         try {
             jsonConfig.decodeFromString<List<Device>>(json)
@@ -80,11 +106,11 @@ class DeviceRepository(private val context: Context) {
         }
     }
 
-    val selectedDeviceIp: Flow<String?> = context.dataStore.data.map { preferences ->
+    val selectedDeviceIp: Flow<String?> = preferencesFlow.map { preferences ->
         preferences[SELECTED_IP_KEY]
     }
 
-    val customShortcuts: Flow<List<CustomShortcutData>> = context.dataStore.data.map { preferences ->
+    val customShortcuts: Flow<List<CustomShortcutData>> = preferencesFlow.map { preferences ->
         val json = preferences[SHORTCUTS_KEY] ?: "[]"
         try {
             jsonConfig.decodeFromString<List<CustomShortcutData>>(json)
